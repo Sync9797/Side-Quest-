@@ -91,6 +91,8 @@ fun JournalTab(vm: GameViewModel) {
         items(all, key = { it.id }) { sp ->
             JournalCell(Bestiary.number(sp), sp, seen = sp.id in s.seen, caught = sp.id in s.caught, shiny = sp.id in s.shinyCaught) { open = sp }
         }
+        // The thing that fled into the water: once met, a page of its own, but only its shadow and question marks.
+        if (s.mythScale) item(key = "mystery") { MysteryCell() }
     }
     open?.let { sp -> JournalEntry(vm, sp) { open = null } }
 }
@@ -145,6 +147,28 @@ private fun JournalRewards(vm: GameViewModel) {
                     )
                 }
             }
+        }
+    }
+}
+
+/** The hidden legendary's page: a dark shape, no number, no name, nothing to open. */
+@Composable
+private fun MysteryCell() {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(124.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, Line.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+            .padding(6.dp)
+            .testTag("journal-mystery"),
+    ) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("#???", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.Start))
+            MonsterArt(Bestiary.get(com.monsterquest.core.Mythic.MURKLET), Modifier.size(64.dp), silhouette = true)
+            Text("???", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("???", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

@@ -1617,6 +1617,19 @@ abstract class ScreenshotBase(private val device: String) {
         org.junit.Assert.assertTrue(v.battle != null || v.leadChoice != null)
     }
 
+    /** After it fled: the hidden legendary's Journal page, only a shadow and question marks. */
+    @Test fun journalMystery() {
+        val v = vm(sampleState().copy(mythScale = true))
+        shot("68_journal_top", advanceMs = 300, content = onBackground { com.monsterquest.app.ui.JournalTab(v) })
+        rule.mainClock.autoAdvance = true
+        rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasTestTag("journal-mystery"))
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        capture("68b_journal_mystery", 300)
+        rule.onNodeWithTag("journal-mystery").assertExists()
+        org.junit.Assert.assertTrue(rule.onAllNodesWithText("Murklet").fetchSemanticsNodes().isEmpty())
+    }
+
     /** A finished line's reward, ready to claim in the Journal. */
     @Test fun journalRewards() {
         val g = com.monsterquest.core.BestiaryRewards.lineGoals.first()

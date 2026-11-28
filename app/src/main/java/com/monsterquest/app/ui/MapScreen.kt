@@ -251,7 +251,10 @@ fun MapScreen(vm: GameViewModel) {
     // The hero (and the camera) glide to each new GPS fix instead of jumping.
     val glide = rememberGlide(loc)
     // Keep the map on the hero, within a mile of them.
-    LaunchedEffect(loc, gameMap.map, gameMap.tick > 0) {
+    // Read through derivedStateOf: tick changes with every camera move, and reading it
+    // here directly would rebuild the whole map screen every frame.
+    val mapStarted by remember { androidx.compose.runtime.derivedStateOf { gameMap.tick > 0 } }
+    LaunchedEffect(loc, gameMap.map, mapStarted) {
         val l = loc ?: return@LaunchedEffect
         gameMap.limitAround(l.first, l.second)
     }

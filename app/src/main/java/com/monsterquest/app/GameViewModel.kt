@@ -1366,8 +1366,27 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun denFeed(berry: com.monsterquest.core.Item) = apply(com.monsterquest.core.Dens.feed(state, berry))
     fun denGiveUp() = apply(com.monsterquest.core.Dens.giveUp(state))
 
-    fun villainsNear(nowMs: Long): List<VillainCamp> {
-        val (lat, lon) = location ?: return emptyList()
+    // Thugs and nomads near you, kept until something they depend on changes (the save,
+    // the map data, the time or ~50 m of walking): the map asks for them often.
+    private var nearKey: List<Any>? = null
+    private var nearCache: Pair<List<VillainCamp>, List<com.monsterquest.core.Nomad>> = emptyList<VillainCamp>() to emptyList()
+
+    private fun nearby(nowMs: Long): Pair<List<VillainCamp>, List<com.monsterquest.core.Nomad>> {
+        val (lat, lon) = location ?: return emptyList<VillainCamp>() to emptyList()
+        val key = listOf(System.identityHashCode(state), System.identityHashCode(venues), System.identityHashCode(streets), nowMs / 10_000, (lat * 2000).toInt(), (lon * 2000).toInt())
+        if (key == nearKey) return nearCache
+        nearCache = computeVillains(nowMs, lat, lon) to com.monsterquest.core.Wanderers.nomadsNear(state, lat, lon, nowMs)
+        nearKey = key
+        return nearCache
+    }
+
+    // Pharmacies, gyms and hospitals only change with the map data.
+    private var facilitiesKey: Pair<Int, Int>? = null
+    private var facilitiesCache: List<com.monsterquest.core.Venue> = emptyList()
+
+    fun villainsNear(nowMs: Long): List<VillainCamp> = nearby(nowMs).first
+
+    private fun computeVillains(nowMs: Long, lat: Double, lon: Double): List<VillainCamp> {
         // Thugs and villains stand on real streets where we know them.
         val onStreets = com.monsterquest.core.Venues.streetCamps(state, streets, nowMs, nightlife = venues.filter { it.role == com.monsterquest.core.VenueRole.NIGHTLIFE })
         return onStreets + Villains.near(state, lat, lon, nowMs).filter { scattered(it.lat, it.lon) }
@@ -1403,10 +1422,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         return mapPlan(nowMs).traders
     }
 
-    fun nomadsNear(nowMs: Long): List<com.monsterquest.core.Nomad> {
-        val (lat, lon) = location ?: return emptyList()
-        return com.monsterquest.core.Wanderers.nomadsNear(state, lat, lon, nowMs)
-    }
+    fun nomadsNear(nowMs: Long): List<com.monsterquest.core.Nomad> = nearby(nowMs).second
 
     fun buyFromTrader(trader: com.monsterquest.core.Trader, index: Int) {
         val d = distanceTo(trader.lat, trader.lon)
@@ -1511,7 +1527,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Pharmacies, gyms and hospitals nearby. */
-    fun facilitiesNear(): List<com.monsterquest.core.Venue> = com.monsterquest.core.Venues.facilities(venues, streets)
+    fun facilitiesNear(): List<com.monsterquest.core.Venue> {
+        val key = System.identityHashCode(venues) to System.identityHashCode(streets)
+        if (key != facilitiesKey) {
+            facilitiesCache = com.monsterquest.core.Venues.facilities(venues, streets)
+            facilitiesKey = key
+        }
+        return facilitiesCache
+    }
 
     /** Uses a pharmacy, gym or hospital (you have to be there). */
     fun useFacility(v: com.monsterquest.core.Venue) {
