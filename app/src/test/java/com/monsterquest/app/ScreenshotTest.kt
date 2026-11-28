@@ -1666,6 +1666,24 @@ abstract class ScreenshotBase(private val device: String) {
         }
     }
 
+    /** Every combo's icon: one spell's sign in the other's colour, with a badge. */
+    @Test fun comboIcons() {
+        shot("71_combo_icons", advanceMs = 200, content = onBackground {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) {
+                com.monsterquest.core.Combos.all.chunked(5).forEach { row ->
+                    androidx.compose.foundation.layout.Row {
+                        row.forEach { c ->
+                            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(6.dp).size(64.dp)) {
+                                com.monsterquest.app.ui.ComboIcon(c, 36.dp)
+                                androidx.compose.material3.Text(c.name, fontSize = androidx.compose.ui.unit.TextUnit(9f, androidx.compose.ui.unit.TextUnitType.Sp))
+                            }
+                        }
+                    }
+                }
+            }
+        })
+    }
+
     /** A finished line's reward, ready to claim in the Journal. */
     @Test fun journalRewards() {
         val g = com.monsterquest.core.BestiaryRewards.lineGoals.first()

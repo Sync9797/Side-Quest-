@@ -1145,7 +1145,9 @@ private fun ActionPanel(
                             enabled = b.comboCooldown == 0 && actor.mp >= cost,
                             modifier = Modifier.fillMaxWidth().testTag("combo-${c.id}"),
                         ) {
-                            Column(Modifier.fillMaxWidth()) {
+                            ComboIcon(c)
+                            Spacer(Modifier.width(8.dp))
+                            Column(Modifier.weight(1f)) {
                                 Text("${c.name}  •  $cost energy", fontWeight = FontWeight.SemiBold)
                                 Text(c.description, fontSize = 11.sp)
                             }
