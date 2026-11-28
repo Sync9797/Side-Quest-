@@ -1131,7 +1131,12 @@ private fun ActionPanel(
                         color = if (b.comboCooldown > 0) HpYellow else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 4.dp),
                     )
-                    b.combos.forEach { (c, cost) ->
+                    // Grouped like the spells: Attack, Heal, Support, each with how many of its kind are found.
+                    com.monsterquest.core.Combos.Kind.entries.forEach { kind ->
+                    val group = b.combos.filter { it.first.kind == kind }
+                    val inKind = com.monsterquest.core.Combos.all.count { it.kind == kind }
+                    Text("${kind.label}  ${group.size}/$inKind", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Gold, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
+                    group.forEach { (c, cost) ->
                         OutlinedButton(
                             onClick = {
                                 if (c.allyTarget) onMenu(Menu.Target(combo = c))
@@ -1145,6 +1150,7 @@ private fun ActionPanel(
                                 Text(c.description, fontSize = 11.sp)
                             }
                         }
+                    }
                     }
                 }
                 BackButton(onMenu)

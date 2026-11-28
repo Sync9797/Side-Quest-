@@ -15,7 +15,8 @@ object Combos {
     const val COST_FACTOR = 1.5
     const val COOLDOWN = 3
 
-    enum class Kind(val label: String) { ATTACK("Attack"), SUPPORT("Support") }
+    /** Grouped like the Magic tabs. Combos that hurt a foe and heal your side count as Heal. */
+    enum class Kind(val label: String) { ATTACK("Attack"), HEAL("Heal"), SUPPORT("Support") }
 
     /**
      * [a] and [b] are the two spells (in either order). [allyTarget]: the
@@ -62,12 +63,12 @@ object Combos {
         Combo("toxic_gale", "Toxic Gale", GUST, VENOM, Kind.ATTACK, "A poisoned wind hits every foe, likely to poison"),
         Combo("black_lightning", "Black Lightning", SHADOW, SPARK, Kind.ATTACK, "Dark lightning: likely to land a critical hit, and may put the foe to sleep"),
         Combo("plague_shade", "Plague Shade", SHADOW, VENOM, Kind.ATTACK, "A creeping shadow that poisons the foe and saps its Attack"),
-        Combo("life_steal", "Life Steal", MEND, SHADOW, Kind.ATTACK, "Tears life from the foe and shares the stolen HP across your hurt team"),
-        Combo("shadow_siphon", "Shadow Siphon", AEGIS, SHADOW, Kind.ATTACK, "Steals the foe's Defense and pours it into your team as healing"),
-        Combo("cauterize", "Cauterize", FIRE, MEND, Kind.ATTACK, "Burns the foe and heals an ally for half the damage", allyTarget = true),
-        Combo("sanctuary_ward", "Sanctuary Ward", MEND, AEGIS, Kind.SUPPORT, "Heals an ally and puts them behind a shield", allyTarget = true),
+        Combo("life_steal", "Life Steal", MEND, SHADOW, Kind.HEAL, "Tears life from the foe and shares the stolen HP across your hurt team"),
+        Combo("shadow_siphon", "Shadow Siphon", AEGIS, SHADOW, Kind.HEAL, "Steals the foe's Defense and pours it into your team as healing"),
+        Combo("cauterize", "Cauterize", FIRE, MEND, Kind.HEAL, "Burns the foe and heals an ally for half the damage", allyTarget = true),
+        Combo("sanctuary_ward", "Sanctuary Ward", MEND, AEGIS, Kind.HEAL, "Heals an ally and puts them behind a shield", allyTarget = true),
         Combo("battle_fury", "Battle Fury", HASTE, EMPOWER, Kind.SUPPORT, "Speed and Attack both rise on an ally, one stage more than each spell", allyTarget = true),
-        Combo("grace", "Grace", CIRCLE, CLEANSE, Kind.SUPPORT, "Heals the whole team and cures every status and lowered stat"),
+        Combo("grace", "Grace", CIRCLE, CLEANSE, Kind.HEAL, "Heals the whole team and cures every status and lowered stat"),
         Combo("bastion", "Bastion", FORTIFY, AEGIS, Kind.SUPPORT, "A bigger shield on an ally, and their Defense rises", allyTarget = true),
     )
 
