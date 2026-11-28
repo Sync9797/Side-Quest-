@@ -632,7 +632,8 @@ fun weaponClassNote(w: Gear, h: Hero): Pair<String, androidx.compose.ui.graphics
     return when {
         n > 0 && w.matches(h.heroClass) -> "Class bonus: +$n to all stats, +20% power" to HpGreen
         n > 0 -> "Jack of All Trades: +$n to all stats" to HpGreen
-        n < 0 -> "Unfamiliar: $n to all stats • practice ${w.proficiency}/$PROFICIENCY_BATTLES battles" to HpYellow
+        // Exotic weapons take longer to master (30 battles, not 10).
+        n < 0 -> "Unfamiliar: $n to all stats • practice ${w.proficiency}/${w.type.masteryBattles} battles" to HpYellow
         w.foreign(h.heroClass) -> "Mastered: no penalty" to MpBlue
         else -> null
     }

@@ -389,7 +389,12 @@ private fun GearCard(w: Gear, hero: Hero, equipped: Boolean, where: String = "eq
                 Text(w.summary(cls), fontSize = 12.sp)
                 // A relic's line of lore, and an exotic weapon's trade-off.
                 w.relic?.let { Text("“${it.lore}”", fontSize = 12.sp, color = Gold, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic) }
-                if (w.type.exotic) Text("Exotic: ${w.type.drawback}. ${EXOTIC_MASTERY_BATTLES} battles to master.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // An exotic weapon: what it does, and its trade-off, which is part of the weapon and stays once mastered
+                // (mastering only removes the Unfamiliar penalty, counted on the line above).
+                if (w.type.exotic) Text(
+                    "Exotic: ${w.type.description}. Trade-off, always: ${w.type.drawback}.",
+                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 w.curse?.let { c ->
                     Text(
                         if (w.cursed) "Cursed (${w.cursePct}% left) • ${c.label}: ${c.weaponText}" else "${c.label}: ${c.weaponText}",
