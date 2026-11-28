@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -101,7 +102,7 @@ private sealed interface Menu {
     data object Items : Menu
     data object Tame : Menu
     /** Pick an ally for a heal spell or item. */
-    data class Target(val spell: Skill? = null, val item: Item? = null) : Menu
+    data class Target(val spell: Skill? = null, val item: Item? = null, val combo: com.monsterquest.core.Combos.Combo? = null) : Menu
     /** Pick who comes in from the swap slots ([inKey] null), then whose place they take. */
     data class Swap(val inKey: String? = null) : Menu
 }
@@ -1081,27 +1082,69 @@ private fun ActionPanel(
                 }
             }
             Menu.Magic -> {
-                b.spells.forEach { sp ->
-                    val affordable = actor.mp >= sp.mpCost
-                    OutlinedButton(
-                        onClick = {
-                            if (sp.kind in SUPPORT_KINDS) onMenu(Menu.Target(spell = sp))
-                            else onAction(BattleAction.CastSpell(sp.id))
-                        },
-                        enabled = affordable,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        GIcon(sp.spellIcon(), Modifier.size(16.dp), sp.spellColor())
-                        Spacer(Modifier.width(6.dp))
-                        // Healing spells say how much they restore right now (path and mastery included).
-                        val effect = b.spellHeals[sp.id]?.let { n ->
-                            when {
-                                sp.id in b.spellHealsAll -> (if (sp.kind == com.monsterquest.core.SkillKind.CLEANSE) "cures and " else "") + "heals everyone $n HP"
-                                sp.kind == com.monsterquest.core.SkillKind.CLEANSE -> "cures, heals $n HP"
-                                else -> "heals $n HP"
+                // Spells by what they do, and the combos of two.
+                var tab by remember { mutableStateOf(0) }
+                val tabs = listOf("Attack", "Heal", "Support", "Combo")
+                Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    tabs.forEachIndexed { i, t ->
+                        SmallButton(t, { tab = i }, Modifier.weight(1f).testTag("spell-tab-$t"), outlined = i != tab)
+                    }
+                }
+                fun category(sp: Skill): Int = when (sp.kind) {
+                    com.monsterquest.core.SkillKind.MAGICAL, com.monsterquest.core.SkillKind.PHYSICAL -> 0
+                    com.monsterquest.core.SkillKind.HEAL, com.monsterquest.core.SkillKind.CLEANSE, com.monsterquest.core.SkillKind.MEND_ALL -> 1
+                    else -> 2
+                }
+                if (tab < 3) {
+                    val list = b.spells.filter { category(it) == tab }
+                    if (list.isEmpty()) Text("No ${tabs[tab].lowercase()} spells yet.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    list.forEach { sp ->
+                        val affordable = actor.mp >= sp.mpCost
+                        OutlinedButton(
+                            onClick = {
+                                if (sp.kind in SUPPORT_KINDS) onMenu(Menu.Target(spell = sp))
+                                else onAction(BattleAction.CastSpell(sp.id))
+                            },
+                            enabled = affordable,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            GIcon(sp.spellIcon(), Modifier.size(16.dp), sp.spellColor())
+                            Spacer(Modifier.width(6.dp))
+                            // Healing spells say how much they restore right now (path and mastery included).
+                            val effect = b.spellHeals[sp.id]?.let { n ->
+                                when {
+                                    sp.id in b.spellHealsAll -> (if (sp.kind == com.monsterquest.core.SkillKind.CLEANSE) "cures and " else "") + "heals everyone $n HP"
+                                    sp.kind == com.monsterquest.core.SkillKind.CLEANSE -> "cures, heals $n HP"
+                                    else -> "heals $n HP"
+                                }
+                            } ?: sp.spellEffect()
+                            Text("${sp.name}  •  ${sp.mpCost} energy  •  $effect")
+                        }
+                    }
+                } else {
+                    val found = b.combos.size
+                    val total = com.monsterquest.core.Combos.all.size
+                    Text(
+                        if (b.comboCooldown > 0) "Combos recharge: ${b.comboCooldown} more move${if (b.comboCooldown == 1) "" else "s"}"
+                        else "$found of $total combos found. Cast two spells at rank ${com.monsterquest.core.Combos.MIN_RANK}+ on back-to-back turns to discover more.",
+                        fontSize = 12.sp,
+                        color = if (b.comboCooldown > 0) HpYellow else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 4.dp),
+                    )
+                    b.combos.forEach { (c, cost) ->
+                        OutlinedButton(
+                            onClick = {
+                                if (c.allyTarget) onMenu(Menu.Target(combo = c))
+                                else onAction(BattleAction.CastCombo(c.id))
+                            },
+                            enabled = b.comboCooldown == 0 && actor.mp >= cost,
+                            modifier = Modifier.fillMaxWidth().testTag("combo-${c.id}"),
+                        ) {
+                            Column(Modifier.fillMaxWidth()) {
+                                Text("${c.name}  •  $cost energy", fontWeight = FontWeight.SemiBold)
+                                Text(c.description, fontSize = 11.sp)
                             }
-                        } ?: sp.spellEffect()
-                        Text("${sp.name}  •  ${sp.mpCost} energy  •  $effect")
+                        }
                     }
                 }
                 BackButton(onMenu)
@@ -1228,7 +1271,8 @@ private fun ActionPanel(
                     }
                     OutlinedButton(
                         onClick = {
-                            if (spell != null) onAction(BattleAction.CastSpell(spell.id, a.key))
+                            if (menu.combo != null) onAction(BattleAction.CastCombo(menu.combo.id, a.key))
+                            else if (spell != null) onAction(BattleAction.CastSpell(spell.id, a.key))
                             else if (item != null) onAction(BattleAction.UseItem(item, a.key))
                         },
                         enabled = valid,

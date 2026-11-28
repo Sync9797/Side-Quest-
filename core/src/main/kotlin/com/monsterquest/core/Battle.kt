@@ -58,6 +58,8 @@ sealed interface BattleAction {
     data object Attack : BattleAction
     data object Defend : BattleAction
     data class CastSpell(val skillId: String, val targetKey: String? = null) : BattleAction
+    /** The hero casts a discovered spell combo (see [Combos]); [targetKey] is the ally for one that helps a single ally. */
+    data class CastCombo(val comboId: String, val targetKey: String? = null) : BattleAction
     /** A monster uses one of its 4 moves. */
     data class UseMove(val moveId: String) : BattleAction
     data class UseItem(val item: Item, val targetKey: String) : BattleAction
@@ -554,6 +556,8 @@ data class BattleResult(
     val scattered: Boolean = false,
     /** Rounds fought (the weekly champion is scored by them). */
     val rounds: Int = 0,
+    /** Spell combos discovered in this fight. */
+    val combosDiscovered: List<String> = emptyList(),
     /** Your monsters who stepped into the fight (their bond grows). */
     val fought: Set<String> = emptySet(),
 )
@@ -634,6 +638,13 @@ const val SPREAD_POWER = 0.75
 /** Highest a stat stage can go (stage multipliers are capped at 2x anyway). */
 private const val MAX_STAGES = 6
 
+/** Combo strength (see [Combos]): each foe takes this share of both bolts' power, a lone target more. */
+private const val ALL_FOES_SHARE = 1.0
+private const val ONE_FOE_SHARE = 1.3
+/** Life Steal: share of the damage shared out as healing. Shadow Siphon: each ally heals this share of an Aegis. */
+private const val LIFE_STEAL_SHARE = 0.6
+private const val SIPHON_HEAL_SHARE = 0.25
+
 /**
  * Taming one of a pack doesn't end the fight. The rest react: each one weaker
  * (lower level) than the tamed monster may run off at this chance; the
@@ -688,6 +699,8 @@ class Battle(
     lead: String? = null,
     /** The real weather: its favored types fight harder, on both sides (see [LiveWeather.favored]). */
     val liveWeather: LiveWeather? = null,
+    /** Spell combos the hero has discovered (see [Combos]). */
+    knownCombos: Set<String> = emptySet(),
 ) {
     /**
      * How many of your side fight at once, the hero included: theirs, or the
@@ -808,6 +821,21 @@ class Battle(
     /** Rank-5 spells' paths and mastery (see [SpellMastery]). */
     private val spellPaths = hero.spellPaths
     private val spellMastery = hero.spellMastery
+
+    // ---- spell combos (see [Combos]) ------------------------------------------
+    private val comboHero = hero
+    private val combosKnown = knownCombos.toMutableSet()
+    /** Combos discovered in this fight (kept for good when it ends). */
+    val combosDiscovered = mutableListOf<String>()
+    /** The spell the hero cast on their last move (null: something else). */
+    private var heroLastSpell: String? = null
+    /** Hero moves left before another combo can be cast. */
+    var comboCooldown: Int = 0
+        private set
+
+    /** Combos the hero knows, with what each costs now. */
+    fun combos(): List<Pair<Combos.Combo, Int>> =
+        Combos.all.filter { it.id in combosKnown }.mapNotNull { c -> Combos.cost(heroSkills, c)?.let { c to it } }
     private val partyUids = fighters.map { it.uid } + swapMonsters.map { it.uid }
 
     private val bag: MutableMap<Item, Int> = inventory.toMutableMap()
@@ -1063,6 +1091,7 @@ class Battle(
         if (outcome != BattleOutcome.ONGOING) return
         val consumedTurn = perform(actor, action)
         if (!consumedTurn) return
+        if (actor.isHero) afterHeroMove(actor, action)
         if (!Combatant.isEnemy(actor.key)) allyTurns++
         // A turn spent on anything but a move rests every move a little.
         if (action !is BattleAction.UseMove) actor.spendTurn(null)
@@ -1284,6 +1313,167 @@ class Battle(
     }
 
     /** Returns false if the action was invalid (turn not used). */
+    /** Counts down the combo cooldown, and discovers a combo when two spells that resonate are cast back to back. */
+    private fun afterHeroMove(actor: Combatant, action: BattleAction) {
+        if (action !is BattleAction.CastCombo && comboCooldown > 0) comboCooldown--
+        val cast = (action as? BattleAction.CastSpell)?.skillId
+        val prev = heroLastSpell
+        heroLastSpell = cast
+        if (cast == null || prev == null) return
+        val c = Combos.of(prev, cast) ?: return
+        if (c.id in combosKnown || !Combos.ready(comboHero, c)) return
+        combosKnown += c.id
+        combosDiscovered += c.id
+        val a = Spells.byId(c.a)?.name ?: c.a
+        val b = Spells.byId(c.b)?.name ?: c.b
+        log += "Your $a and $b resonate... ${actor.name} discovered a combo: ${c.name}!"
+    }
+
+    /** Inflicts [status] on [d] at [chance] (luck counts), if it has none. */
+    private fun inflict(a: Combatant, d: Combatant, status: Status, chance: Double) {
+        if (!d.alive || d.status != null || rng.nextDouble() >= luck(a, chance)) return
+        if (status == Status.SLEEP) {
+            if (fallAsleep(d, rng.nextInt(2, 4))) log += "${d.name} fell asleep!"
+            return
+        }
+        d.status = status
+        d.statusTurns = 4
+        log += "${d.name} is ${status.label.lowercase()}!"
+    }
+
+    /** Casts a combo: its cost, the shared cooldown, then its effect. */
+    private fun castCombo(actor: Combatant, action: BattleAction.CastCombo): Boolean {
+        if (!actor.isHero || comboCooldown > 0) return false
+        val c = Combos.byId(action.comboId)?.takeIf { it.id in combosKnown } ?: return false
+        val cost = Combos.cost(heroSkills, c) ?: return false
+        if (actor.mp < cost) return false
+        val sa = heroSkills.first { it.id == c.a }
+        val sb = heroSkills.first { it.id == c.b }
+        val ally = action.targetKey?.let { combatant(it) }?.takeIf { it.alive && !Combatant.isEnemy(it.key) }
+        if (c.allyTarget && ally == null) return false
+        actor.mp -= cost
+        comboCooldown = Combos.COOLDOWN
+        log += "${actor.name} weaves ${sa.name} and ${sb.name} together: ${c.name}!"
+        // Attack combos hit with both bolts' power (a lone bolt and Mend or Aegis count once).
+        val bolts = listOf(sa, sb).filter { it.kind == SkillKind.MAGICAL }
+        val power = bolts.sumOf { it.power }
+        val team = allies.filter { it.alive }
+        fun hitAll(share: Double, element: Element, after: (Combatant, Int) -> Unit = { _, _ -> }): Int {
+            var total = 0
+            for (f in enemies.filter { it.alive }) {
+                if (!rollHit(actor, f, 100)) continue
+                val d = strike(actor, f, (power * share).roundToInt().coerceAtLeast(1), element, useMagic = true, verb = "hits", style = StrikeStyle.BOLT)
+                afterHeroHit(actor, f, d)
+                total += d
+                after(f, d)
+            }
+            return total
+        }
+        fun hitOne(share: Double, element: Element, pierce: Boolean = false, crit: Double = 0.0): Int {
+            val t = enemy
+            if (!t.alive || !rollHit(actor, t, 100)) return 0
+            val d = strike(actor, t, (power * share).roundToInt().coerceAtLeast(1), element, useMagic = true, verb = "hits", style = StrikeStyle.BOLT, extraCrit = crit, pierce = pierce)
+            afterHeroHit(actor, t, d)
+            return d
+        }
+        fun aegis(skill: Skill) = (actor.maxHp * skill.power / 100.0).roundToInt().coerceAtLeast(1)
+        when (c.id) {
+            "firewhirl" -> hitAll(ALL_FOES_SHARE, Element.FIRE) { f, _ ->
+                inflict(actor, f, Status.BURN, 0.3)
+                if (f.alive) { f.scorchTurns = 1; f.scorchDamage = scaled(12, actor.level); f.scorchVerb = "is scorched" }
+            }
+            "plasma_lance" -> {
+                hitOne(ONE_FOE_SHARE, Element.ELECTRIC, pierce = true)
+                inflict(actor, enemy, if (rng.nextBoolean()) Status.BURN else Status.SHOCK, 0.25)
+            }
+            "scald_mist" -> hitAll(ALL_FOES_SHARE, Element.WATER) { f, _ -> if (f.alive) { f.accuracyDown = true; log += "${f.name} can't see through the steam!" } }
+            "eruption" -> hitAll(ALL_FOES_SHARE, Element.FIRE) { f, _ -> if (f.alive) lowerStage(f, BattleStat.DEFENSE) }
+            "flashpoint" -> {
+                hitAll(ALL_FOES_SHARE * 1.2, Element.FIRE)
+                hurt(actor, max(1, actor.maxHp / 10), "is singed by the blast")
+            }
+            "stormsurge" -> {
+                hitAll(ALL_FOES_SHARE, Element.ELECTRIC) { f, _ -> inflict(actor, f, Status.SHOCK, 0.4) }
+                weather = Weather.RAIN
+                log += "Rain begins to fall!"
+            }
+            "quagmire_tide" -> hitAll(ALL_FOES_SHARE, Element.WATER) { f, _ -> if (f.alive) lowerStage(f, BattleStat.SPEED) }
+            "thunderhead" -> {
+                hitAll(ALL_FOES_SHARE, Element.ELECTRIC)
+                team.forEach { it.swift = true }
+                log += "Your side will move first next round!"
+            }
+            "sandstorm" -> hitAll(ALL_FOES_SHARE * 0.8, Element.FLIGHT) { f, _ ->
+                if (f.alive) { f.accuracyDown = true; f.scorchTurns = 3; f.scorchDamage = scaled(8, actor.level); f.scorchVerb = "is scoured by sand" }
+            }
+            "toxic_gale" -> hitAll(ALL_FOES_SHARE * 0.9, Element.GAS) { f, _ -> inflict(actor, f, Status.POISON, 0.7) }
+            "black_lightning" -> {
+                hitOne(ONE_FOE_SHARE, Element.CORRUPT, crit = 0.25)
+                inflict(actor, enemy, Status.SLEEP, 0.25)
+            }
+            "plague_shade" -> {
+                hitOne(ONE_FOE_SHARE * 0.9, Element.CORRUPT)
+                inflict(actor, enemy, Status.POISON, 1.0)
+                if (enemy.alive) lowerStage(enemy, BattleStat.ATTACK)
+            }
+            "life_steal" -> {
+                val d = hitOne(ONE_FOE_SHARE, Element.CORRUPT)
+                val hurtAllies = team.filter { it.hp < it.maxHp }.ifEmpty { team }
+                val each = (d * LIFE_STEAL_SHARE / hurtAllies.size.coerceAtLeast(1)).roundToInt()
+                if (each > 0) hurtAllies.forEach { heal(it, each, "  Stolen life") }
+            }
+            "shadow_siphon" -> {
+                val t = enemy
+                if (t.alive) {
+                    hitOne(ONE_FOE_SHARE * 0.6, Element.CORRUPT)
+                    if (t.alive) { lowerStage(t, BattleStat.DEFENSE); lowerStage(t, BattleStat.DEFENSE) }
+                    val each = (aegis(sb.takeIf { it.kind == SkillKind.AEGIS } ?: sa) * SIPHON_HEAL_SHARE).roundToInt().coerceAtLeast(1)
+                    team.forEach { heal(it, each, "  Siphoned strength") }
+                }
+            }
+            "cauterize" -> {
+                val d = hitOne(ONE_FOE_SHARE, Element.FIRE)
+                if (d > 0 && ally != null) heal(ally, max(1, d / 2), "  The flame mends ${ally.name}")
+            }
+            "sanctuary_ward" -> {
+                val mend = listOf(sa, sb).first { it.kind == SkillKind.HEAL }
+                val ward = listOf(sa, sb).first { it.kind == SkillKind.AEGIS }
+                heal(ally!!, spellHeal(actor, mend), "  Sanctuary")
+                ally.shield = max(ally.shield, aegis(ward))
+                log += "${ally.name} is shielded (absorbs ${ally.shield})."
+                record(actor, ally, StrikeStyle.WARD, Element.NEUTRAL, ally.shield)
+            }
+            "battle_fury" -> {
+                val t = ally!!
+                for (sk in listOf(sa, sb)) {
+                    val stat = if (sk.kind == SkillKind.HASTE) BattleStat.SPEED else BattleStat.ATTACK
+                    t.stages[stat] = minOf(MAX_STAGES, (t.stages[stat] ?: 0) + sk.power + 1)
+                    log += "${t.name}'s ${stat.label} rises sharply!"
+                }
+                record(actor, t, StrikeStyle.WARD, Element.NEUTRAL)
+            }
+            "grace" -> {
+                val circle = listOf(sa, sb).first { it.kind == SkillKind.MEND_ALL }
+                for (t in team) {
+                    t.status = null
+                    t.statusTurns = 0
+                    BattleStat.entries.forEach { st -> if ((t.stages[st] ?: 0) < 0) t.stages[st] = 0 }
+                    heal(t, spellHeal(actor, circle), "  Grace")
+                }
+            }
+            "bastion" -> {
+                val t = ally!!
+                val ward = listOf(sa, sb).first { it.kind == SkillKind.AEGIS }
+                val fort = listOf(sa, sb).first { it.kind == SkillKind.FORTIFY }
+                t.shield = max(t.shield, (aegis(ward) * 1.25).roundToInt())
+                t.stages[BattleStat.DEFENSE] = minOf(MAX_STAGES, (t.stages[BattleStat.DEFENSE] ?: 0) + fort.power)
+                log += "${t.name} stands behind a bastion (absorbs ${t.shield}), Defense up!"
+                record(actor, t, StrikeStyle.WARD, Element.NEUTRAL, t.shield)
+            }
+        }
+        return true
+    }
+
     private fun perform(actor: Combatant, action: BattleAction): Boolean {
         // A fallen monster can only be swapped out, or let its turn pass.
         if (!actor.alive) {
@@ -1350,6 +1540,7 @@ class Battle(
                 if (move == Moves.STRUGGLE) log += "${actor.name} is out of moves!"
                 useMove(actor, enemy, move)
             }
+            is BattleAction.CastCombo -> return castCombo(actor, action)
             is BattleAction.CastSpell -> {
                 val skill = spellsFor(actor).find { it.id == action.skillId } ?: return false
                 if (actor.mp < skill.mpCost) return false
@@ -2383,6 +2574,7 @@ class Battle(
             tamed = captured,
             scattered = scattered,
             rounds = round,
+            combosDiscovered = combosDiscovered.toList(),
             fought = fought.filter { it in partyUids }.toSet(),
         )
     }

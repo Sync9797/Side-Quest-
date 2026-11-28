@@ -1128,6 +1128,7 @@ object GameEngine {
         tutorial = tutorial,
         lead = lead,
         liveWeather = weather,
+        knownCombos = state.combosKnown,
     )
 
     /** Whether a fight is against a lone monster: the hero and one monster of your choice face it. */
@@ -1267,6 +1268,8 @@ object GameEngine {
             if (r.heroXp > 0) rewards += Reward.Xp(r.heroXp)
             r.drops.forEach { (item, n) -> rewards += Reward.Items(item, n) }
         }
+        // Spell combos found in the fight are kept for good.
+        if (r.combosDiscovered.isNotEmpty()) s = s.copy(combosKnown = s.combosKnown + r.combosDiscovered)
         // The weekly champion: scored by rounds; a prize once a week, a badge for a new record.
         if (r.encounter == EncounterType.CHAMPION && r.outcome == BattleOutcome.WON) {
             val u = WeeklyChampion.onWin(s, r.rounds.coerceAtLeast(1), nowMs)

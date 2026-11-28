@@ -399,6 +399,8 @@ data class GameState(
     val buddyDigs: Int = 0,
     /** Workouts already counted as steps (Health Connect ids), and when counting started. */
     val workoutsCounted: List<String> = emptyList(),
+    /** Spell combos discovered (see [Combos]). */
+    val combosKnown: Set<String> = emptySet(),
     val workoutsSince: Long? = null,
     /** Workout steps counted on [workoutDay] (capped at [Workouts.DAILY_CAP]). */
     val workoutStepsToday: Int = 0,

@@ -1646,6 +1646,26 @@ abstract class ScreenshotBase(private val device: String) {
         rule.onNodeWithText("from workouts", substring = true).assertExists()
     }
 
+    /** The Magic menu's tabs, and discovered combos with their cost. */
+    @Test fun spellCombos() {
+        val base = sampleState()
+        val spells = listOf("ember_bolt", "gust_bolt", "shadow_bolt", "mend")
+        val v = vm(base.copy(
+            hero = base.hero.copy(level = 30, knownSpells = base.hero.knownSpells + spells, spellRanks = spells.associateWith { 3 }),
+            combosKnown = setOf("firewhirl", "life_steal"),
+        ))
+        v.hunt()
+        v.chooseLead(null)
+        shot("70_battle", advanceMs = 600) { AppRoot(v) }
+        if (v.battle?.current?.isHero == true) {
+            rule.onNodeWithText("Magic").performClick()
+            capture("70b_spell_tabs", 400)
+            rule.onNodeWithTag("spell-tab-Combo").performClick()
+            capture("70c_combos", 400)
+            rule.onNodeWithTag("combo-firewhirl").assertExists()
+        }
+    }
+
     /** A finished line's reward, ready to claim in the Journal. */
     @Test fun journalRewards() {
         val g = com.monsterquest.core.BestiaryRewards.lineGoals.first()

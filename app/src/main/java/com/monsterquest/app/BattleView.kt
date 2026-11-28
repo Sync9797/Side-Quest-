@@ -27,6 +27,10 @@ data class BattleView(
     val round: Int,
     val itemsLeft: Int,
     val spells: List<Skill>,
+    /** The hero's discovered spell combos and what each costs now (see Combos). */
+    val combos: List<Pair<com.monsterquest.core.Combos.Combo, Int>> = emptyList(),
+    /** Hero moves before another combo can be cast. */
+    val comboCooldown: Int = 0,
     /** The current monster's 4 moves (empty for the hero). */
     val moves: List<Move>,
     val weather: Weather,
@@ -105,6 +109,8 @@ data class BattleView(
                 round = b.round,
                 itemsLeft = b.itemsRemainingThisBattle,
                 spells = cur?.let { b.spellsFor(it) } ?: emptyList(),
+                combos = if (cur?.isHero == true) b.combos() else emptyList(),
+                comboCooldown = b.comboCooldown,
                 moves = cur?.moves ?: emptyList(),
                 weather = b.weather,
                 reversedOrder = b.reversedRounds > 0,
