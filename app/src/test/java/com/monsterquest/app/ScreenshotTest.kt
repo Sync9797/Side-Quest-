@@ -1631,6 +1631,21 @@ abstract class ScreenshotBase(private val device: String) {
         org.junit.Assert.assertTrue(rule.onAllNodesWithText("Murklet").fetchSemanticsNodes().isEmpty())
     }
 
+    /** Settings: workouts count as steps, with your age for the heart-rate zones; a box part-opened by a workout. */
+    @Test fun workoutSettings() {
+        val base = sampleState()
+        val box = LootBox("w", BoxRarity.RARE, 0, unlocking = true, walkedMeters = 3_000.0, workoutMeters = 1_800.0)
+        val v = vm(base.copy(settings = base.settings.copy(age = 30), lootBoxes = listOf(box)))
+        shot("69_workout_settings", advanceMs = 400, content = onBackground {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) {
+                com.monsterquest.app.ui.WorkoutSettings(v)
+                com.monsterquest.app.ui.LootBoxSection(v)
+            }
+        })
+        rule.onNodeWithText("Moderate from 120 bpm", substring = true).assertExists()
+        rule.onNodeWithText("from workouts", substring = true).assertExists()
+    }
+
     /** A finished line's reward, ready to claim in the Journal. */
     @Test fun journalRewards() {
         val g = com.monsterquest.core.BestiaryRewards.lineGoals.first()

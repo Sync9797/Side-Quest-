@@ -84,8 +84,9 @@ fun HealthCard(vm: GameViewModel, nowMs: Long) {
             Column(Modifier.weight(1f)) {
                 Text("Health", style = MaterialTheme.typography.titleMedium)
                 val slept = com.monsterquest.core.SleepLog.lastNight(s, today)?.let { " • ${com.monsterquest.core.SleepLog.label(it.asleepMin)} sleep" } ?: ""
+                val fromWorkouts = com.monsterquest.core.Workouts.today(s, nowMs)
                 Text(
-                    "${"%,d".format(steps)} steps • $glasses of ${s.waterGoal} glasses$slept",
+                    "${"%,d".format(steps)} steps" + (if (fromWorkouts > 0) " (+${"%,d".format(fromWorkouts)} from workouts)" else "") + " • $glasses of ${s.waterGoal} glasses$slept",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

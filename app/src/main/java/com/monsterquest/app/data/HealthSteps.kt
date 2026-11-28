@@ -139,6 +139,95 @@ object HealthSteps {
         }
     }.getOrNull()
 
+    // ---- workouts ----------------------------------------------------------------
+
+    /** Asked for separately: workouts, the heart rate during them, and resting heart rate for the zones. */
+    val workoutPermissions = setOf(
+        HealthPermission.getReadPermission(androidx.health.connect.client.records.ExerciseSessionRecord::class),
+        HealthPermission.getReadPermission(androidx.health.connect.client.records.HeartRateRecord::class),
+        HealthPermission.getReadPermission(androidx.health.connect.client.records.RestingHeartRateRecord::class),
+        HealthPermission.getReadPermission(StepsRecord::class),
+    )
+
+    /** Whether the game may read workouts; null when Health Connect isn't available at all. */
+    suspend fun workoutsAllowed(context: Context): Boolean? = runCatching {
+        if (sdkStatus(context) != HealthConnectClient.SDK_AVAILABLE) return null
+        val granted = HealthConnectClient.getOrCreate(context).permissionController.getGrantedPermissions()
+        granted.contains(HealthPermission.getReadPermission(androidx.health.connect.client.records.ExerciseSessionRecord::class))
+    }.getOrNull()
+
+    private fun kindOf(type: Int): com.monsterquest.core.WorkoutKind {
+        val E = androidx.health.connect.client.records.ExerciseSessionRecord
+        return when (type) {
+            E.EXERCISE_TYPE_WALKING, E.EXERCISE_TYPE_HIKING -> com.monsterquest.core.WorkoutKind.WALK
+            E.EXERCISE_TYPE_RUNNING, E.EXERCISE_TYPE_RUNNING_TREADMILL -> com.monsterquest.core.WorkoutKind.RUN
+            E.EXERCISE_TYPE_BIKING, E.EXERCISE_TYPE_BIKING_STATIONARY -> com.monsterquest.core.WorkoutKind.CYCLE
+            E.EXERCISE_TYPE_SWIMMING_POOL, E.EXERCISE_TYPE_SWIMMING_OPEN_WATER -> com.monsterquest.core.WorkoutKind.SWIM
+            E.EXERCISE_TYPE_STRENGTH_TRAINING, E.EXERCISE_TYPE_WEIGHTLIFTING, E.EXERCISE_TYPE_CALISTHENICS -> com.monsterquest.core.WorkoutKind.STRENGTH
+            E.EXERCISE_TYPE_HIGH_INTENSITY_INTERVAL_TRAINING, E.EXERCISE_TYPE_BOOT_CAMP -> com.monsterquest.core.WorkoutKind.HIIT
+            E.EXERCISE_TYPE_YOGA, E.EXERCISE_TYPE_PILATES, E.EXERCISE_TYPE_STRETCHING -> com.monsterquest.core.WorkoutKind.YOGA
+            E.EXERCISE_TYPE_ROWING, E.EXERCISE_TYPE_ROWING_MACHINE -> com.monsterquest.core.WorkoutKind.ROWING
+            E.EXERCISE_TYPE_SOCCER, E.EXERCISE_TYPE_BASKETBALL, E.EXERCISE_TYPE_TENNIS, E.EXERCISE_TYPE_BADMINTON,
+            E.EXERCISE_TYPE_VOLLEYBALL, E.EXERCISE_TYPE_MARTIAL_ARTS, E.EXERCISE_TYPE_BOXING -> com.monsterquest.core.WorkoutKind.SPORTS
+            else -> com.monsterquest.core.WorkoutKind.OTHER
+        }
+    }
+
+    /**
+     * Workouts that ended in the last week, minute by minute: the average heart
+     * rate (when a watch recorded one) and the steps taken in each minute.
+     */
+    suspend fun recentWorkouts(context: Context, days: Long = 7): List<com.monsterquest.core.WorkoutSession>? = runCatching {
+        if (sdkStatus(context) != HealthConnectClient.SDK_AVAILABLE) return null
+        val client = HealthConnectClient.getOrCreate(context)
+        val end = Instant.now()
+        val sessions = client.readRecords(
+            ReadRecordsRequest(androidx.health.connect.client.records.ExerciseSessionRecord::class, TimeRangeFilter.between(end.minus(Duration.ofDays(days)), end)),
+        ).records
+        sessions.map { w ->
+            val range = TimeRangeFilter.between(w.startTime, w.endTime)
+            val start = w.startTime.toEpochMilli()
+            val mins = ((w.endTime.toEpochMilli() - start) / 60_000L).toInt().coerceIn(1, 24 * 60)
+            val beats = Array(mins) { mutableListOf<Long>() }
+            runCatching {
+                client.readRecords(ReadRecordsRequest(androidx.health.connect.client.records.HeartRateRecord::class, range)).records
+                    .flatMap { it.samples }
+                    .forEach { smp -> ((smp.time.toEpochMilli() - start) / 60_000L).toInt().takeIf { it in 0 until mins }?.let { beats[it] += smp.beatsPerMinute } }
+            }
+            // Steps spread evenly over the time each record covers.
+            val steps = DoubleArray(mins)
+            runCatching {
+                client.readRecords(ReadRecordsRequest(StepsRecord::class, range)).records.forEach { r ->
+                    val a = ((r.startTime.toEpochMilli() - start) / 60_000.0).coerceIn(0.0, mins.toDouble())
+                    val b = ((r.endTime.toEpochMilli() - start) / 60_000.0).coerceIn(0.0, mins.toDouble())
+                    val span = (b - a).coerceAtLeast(1.0 / 60)
+                    var m = a.toInt()
+                    while (m < mins && m < b) {
+                        val overlap = minOf(b, m + 1.0) - maxOf(a, m.toDouble())
+                        if (overlap > 0) steps[m] += r.count * overlap / span
+                        m++
+                    }
+                }
+            }
+            com.monsterquest.core.WorkoutSession(
+                id = w.metadata.id,
+                startMs = start,
+                endMs = w.endTime.toEpochMilli(),
+                kind = kindOf(w.exerciseType),
+                minutes = List(mins) { i -> com.monsterquest.core.WorkoutMinute(beats[i].takeIf { it.isNotEmpty() }?.average()?.toInt(), steps[i].toInt()) },
+            )
+        }
+    }.getOrNull()
+
+    /** The latest resting heart rate in the last month, if any. */
+    suspend fun restingHeartRate(context: Context): Int? = runCatching {
+        if (sdkStatus(context) != HealthConnectClient.SDK_AVAILABLE) return null
+        val end = Instant.now()
+        HealthConnectClient.getOrCreate(context).readRecords(
+            ReadRecordsRequest(androidx.health.connect.client.records.RestingHeartRateRecord::class, TimeRangeFilter.between(end.minus(Duration.ofDays(30)), end)),
+        ).records.maxByOrNull { it.time }?.beatsPerMinute?.toInt()
+    }.getOrNull()
+
     // ---- water -------------------------------------------------------------------
 
     /** Read and write: water logged elsewhere shows in the game, and glasses added in the game reach Health Connect. */

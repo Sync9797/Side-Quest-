@@ -60,6 +60,10 @@ data class Settings(
     val gameNudges: Boolean = true,
     /** A notification before each High-priority to-do is due (see [GameNudges.TASK_WARNING_MS]). */
     val priorityAlerts: Boolean = true,
+    /** Workouts from Health Connect count as steps (see [Workouts]). */
+    val countWorkouts: Boolean = true,
+    /** The player's age, for heart-rate zones (null: [Workouts.DEFAULT_AGE]). */
+    val age: Int? = null,
     /** The version whose "What's new" the player has seen (null: none yet). */
     val lastSeenVersion: String? = null,
     /** The map turns with the phone, so what's in front of you is up the screen (else north is up). */

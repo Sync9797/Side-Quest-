@@ -123,7 +123,8 @@ private fun LootBoxCard(
                 Text(
                     when {
                         box.ready -> "Ready to open!"
-                        box.unlocking -> String.format(Locale.US, "Unlocking: %.2f / %s mi", walked, box.milesLabel)
+                        box.unlocking -> String.format(Locale.US, "Unlocking: %.2f / %s mi", walked, box.milesLabel) +
+                            (if (box.workoutMeters > 0) String.format(Locale.US, " (%.1f from workouts)", box.workoutMeters / METERS_PER_MILE) else "")
                         else -> "Walk ${box.milesLabel} mile${if (box.miles == 1.0) "" else "s"} to open" + if (box.halfWalk) " (half walk)" else ""
                     },
                     fontSize = 12.sp,

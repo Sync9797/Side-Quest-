@@ -397,6 +397,12 @@ data class GameState(
     val buddyDigMeters: Double = 0.0,
     /** Digs so far (each rolls its own luck). */
     val buddyDigs: Int = 0,
+    /** Workouts already counted as steps (Health Connect ids), and when counting started. */
+    val workoutsCounted: List<String> = emptyList(),
+    val workoutsSince: Long? = null,
+    /** Workout steps counted on [workoutDay] (capped at [Workouts.DAILY_CAP]). */
+    val workoutStepsToday: Int = 0,
+    val workoutDay: Long = 0,
     /** Species pinned in the Journal (see [Wanted]). */
     val wanted: Set<String> = emptySet(),
     /** This week's mystery monster (see [Mystery]). */

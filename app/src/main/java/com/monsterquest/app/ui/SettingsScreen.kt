@@ -18,6 +18,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -246,6 +247,7 @@ fun SettingsScreen(vm: GameViewModel, initialHelp: Boolean = false, onClose: () 
                 }
             }
             StepSourceStatus(vm)
+            WorkoutSettings(vm)
             Text(
                 "Steps today: %,d".format(vm.state.stepsToday),
                 fontSize = 13.sp,
@@ -396,6 +398,52 @@ fun SettingsScreen(vm: GameViewModel, initialHelp: Boolean = false, onClose: () 
                 modifier = Modifier.padding(top = 16.dp),
             )
             Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+/**
+ * Workouts count as steps: the switch, your age (for the heart-rate zones),
+ * and the Health Connect permission for workouts and heart rate.
+ */
+@Composable
+internal fun WorkoutSettings(vm: GameViewModel) {
+    val s = vm.state.settings
+    val permission = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { vm.refreshWorkouts() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.refreshWorkouts() }
+    GameCard(Modifier.padding(top = 6.dp).testTag("workout-settings")) {
+        Column {
+            ToggleRow(
+                "Workouts count as steps",
+                "Bike rides, swims, gym sessions and more from Health Connect count toward chests, eggs, your buddy, torches and step goals, by how hard your heart worked (or the kind of workout, without a watch). Up to ${"%,d".format(com.monsterquest.core.Workouts.DAILY_CAP)} a day; your Health card keeps your real steps.",
+                s.countWorkouts,
+            ) { on -> vm.updateSettings { it.copy(countWorkouts = on) } }
+            if (s.countWorkouts) {
+                var ageText by remember(s.age) { mutableStateOf(s.age?.toString() ?: "") }
+                androidx.compose.material3.OutlinedTextField(
+                    value = ageText,
+                    onValueChange = { t ->
+                        ageText = t.filter { it.isDigit() }.take(3)
+                        val a = ageText.toIntOrNull()?.takeIf { it in 10..100 }
+                        vm.updateSettings { it.copy(age = a) }
+                    },
+                    label = { Text("Your age (for heart-rate zones)") },
+                    singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth().testTag("age-field"),
+                )
+                val z = com.monsterquest.core.Workouts.zones(s.age, vm.restingHeartRate)
+                Text(
+                    "Moderate from ${z.moderate} bpm, vigorous from ${z.vigorous} bpm" +
+                        (vm.restingHeartRate?.let { " (fitted to your resting ${it} bpm)" } ?: if (s.age == null) " (assuming age ${com.monsterquest.core.Workouts.DEFAULT_AGE})" else ""),
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
+                )
+                when (vm.workoutsAllowed) {
+                    true -> IconText(GameIcon.CHECK, "Reading workouts from Health Connect", tint = HpGreen, fontSize = 13.sp)
+                    false -> SmallButton("Allow workouts and heart rate", { permission.launch(HealthSteps.workoutPermissions) }, Modifier.fillMaxWidth().padding(top = 6.dp))
+                    null -> Text("Workouts need Health Connect, which isn't available here.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
     }
 }

@@ -50,6 +50,8 @@ data class LootBox(
     /** Only unlocking boxes collect walking distance. */
     val unlocking: Boolean = false,
     val walkedMeters: Double = 0.0,
+    /** The part of [walkedMeters] that came from workouts (see [Workouts]). */
+    val workoutMeters: Double = 0.0,
     /** Earned in a long (90+ minute) phone-free session: half the walk to open. */
     val halfWalk: Boolean = false,
 ) {
@@ -99,11 +101,16 @@ object LootBoxes {
     }
 
     /** Credits walked distance to every unlocking box. */
-    fun addWalk(state: GameState, meters: Double): GameState {
+    fun addWalk(state: GameState, meters: Double, fromWorkout: Boolean = false): GameState {
         if (meters <= 0 || state.lootBoxes.none { it.unlocking && !it.ready }) return state
         return state.copy(
             lootBoxes = state.lootBoxes.map {
-                if (it.unlocking && !it.ready) it.copy(walkedMeters = minOf(it.meters, it.walkedMeters + meters)) else it
+                if (it.unlocking && !it.ready) {
+                    val add = minOf(meters, it.meters - it.walkedMeters)
+                    it.copy(walkedMeters = it.walkedMeters + add, workoutMeters = it.workoutMeters + if (fromWorkout) add else 0.0)
+                } else {
+                    it
+                }
             },
         )
     }

@@ -1892,21 +1892,30 @@ object GameEngine {
      * [XP_PER_REWARD] XP and heal [HP_PER_REWARD] HP. The message is empty
      * unless something notable happened (a level-up, evolution or new move).
      */
-    fun walk(state: GameState, steps: Int, nowMs: Long = System.currentTimeMillis(), zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Update {
+    fun walk(
+        state: GameState, steps: Int, nowMs: Long = System.currentTimeMillis(), zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
+        /** Steps from a workout (see [Workouts]): they count for everything except the Health card's real step record. */
+        fromWorkout: Boolean = false,
+    ): Update {
         if (steps <= 0) return Update(state, "")
-        var s = LootBoxes.addWalk(state, steps * METERS_PER_MILE / STEPS_PER_MILE)
+        var s = LootBoxes.addWalk(state, steps * METERS_PER_MILE / STEPS_PER_MILE, fromWorkout)
         s = Eggs.addWalk(s, steps * METERS_PER_MILE / STEPS_PER_MILE)
         val (withBuddy, buddyText) = Buddy.addWalk(s, steps * METERS_PER_MILE / STEPS_PER_MILE)
         s = withBuddy
-        val day = java.time.Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate().toEpochDay()
-        val today = if (s.stepsDay == day) s.stepsToday + steps else steps
-        s = s.copy(
-            stepsToday = today,
-            stepsDay = day,
-            stepHistory = s.stepHistory.filterKeys { it > day - 90 } + (day to today),
-            stats = s.stats.copy(totalSteps = s.stats.totalSteps + steps),
-        )
-        s = Health.recordSteps(s, steps, nowMs, zone)
+        if (fromWorkout) {
+            // Lifetime steps feed goals and bonds; the day's real step record stays as walked.
+            s = s.copy(stats = s.stats.copy(totalSteps = s.stats.totalSteps + steps))
+        } else {
+            val day = java.time.Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate().toEpochDay()
+            val today = if (s.stepsDay == day) s.stepsToday + steps else steps
+            s = s.copy(
+                stepsToday = today,
+                stepsDay = day,
+                stepHistory = s.stepHistory.filterKeys { it > day - 90 } + (day to today),
+                stats = s.stats.copy(totalSteps = s.stats.totalSteps + steps),
+            )
+            s = Health.recordSteps(s, steps, nowMs, zone)
+        }
         // 2.29: walking earns torches for dungeons (no XP), and still heals the team.
         val (lit, earned) = Torches.addSteps(s, steps)
         s = lit

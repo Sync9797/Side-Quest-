@@ -95,6 +95,7 @@ private val topics = listOf(
                 "Pick 15 to 120 minutes and put your phone down. Finish to win a loot box (rarer for longer sessions). Leaving for another app fails it; calls never count.",
                 "Long sessions pay extra: party training, Scholar's Tomes (spell pages you assign), Energy, Mood Crystals (60+ minutes) and, at two hours, 5 torches and a rare visitor: an Epic monster that finds you on your next battery-saver walk within 2 hours, and is easier to tame.",
                 "Loot boxes open by walking: 1, 3, 5 or 10 miles depending on the box.",
+                "Workouts count too: turn on Workouts count as steps in Settings and allow workouts and heart rate in Health Connect. Each minute of a ride, swim, gym session or game counts as steps by how hard your heart worked: 50 a minute light, 100 moderate, 150 vigorous (zones from your age, or your resting heart rate when Health Connect has it). Without a watch, the kind of workout decides. A run or walk counts its real steps or its effort, whichever is more, never both. Up to 15,000 a day. They open boxes, warm eggs, feed your buddy, light torches and count for step goals; the Health card keeps your real steps.",
             ),
         ),
     ),

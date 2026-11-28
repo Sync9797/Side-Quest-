@@ -660,6 +660,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         // Pull in last night's sleep, then show the morning recap if it's the first open today.
         refreshSleep(thenRecap = true)
         refreshWater()
+        refreshWorkouts()
         val f = state.focus ?: return
         when (FocusStore.outcome(getApplication(), f.id)) {
             FocusStore.Outcome.FAILED -> endFocus(success = false)
@@ -832,6 +833,28 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 kotlinx.coroutines.delay(2_200)
                 showRecap = true
             }
+        }
+    }
+
+    /** Whether Health Connect lets the game read workouts (null: Health Connect isn't available). */
+    var workoutsAllowed by mutableStateOf<Boolean?>(null)
+        private set
+
+    /** Resting heart rate from Health Connect (sets the heart-rate zones), if there is one. */
+    var restingHeartRate by mutableStateOf<Int?>(null)
+        private set
+
+    /** Reads the last week's workouts from Health Connect and counts any new ones as steps. */
+    fun refreshWorkouts() {
+        viewModelScope.launch {
+            val app = getApplication<android.app.Application>()
+            workoutsAllowed = HealthSteps.workoutsAllowed(app)
+            if (workoutsAllowed != true || !state.settings.countWorkouts) return@launch
+            restingHeartRate = HealthSteps.restingHeartRate(app)
+            val sessions = HealthSteps.recentWorkouts(app) ?: return@launch
+            val u = com.monsterquest.core.Workouts.credit(state, sessions, restingHeartRate, System.currentTimeMillis())
+            if (u.state != state) set(u.state)
+            if (u.message.isNotEmpty()) message = u.message
         }
     }
 
