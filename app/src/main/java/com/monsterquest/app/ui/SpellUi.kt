@@ -85,7 +85,7 @@ private fun comboLook(id: String): ComboLook = when (id) {
     "cauterize" -> ComboLook(GameIcon.HEART, FIRE_C, GameIcon.FLAME, FIRE_C)
     "sanctuary_ward" -> ComboLook(GameIcon.SHIELD, MEND_C, GameIcon.HEART, MEND_C)
     "grace" -> ComboLook(GameIcon.STAR, MEND_C, GameIcon.HEART, MEND_C)
-    "battle_fury" -> ComboLook(GameIcon.FIST, Color(0xFFE07A6E), GameIcon.WING, WIND_C)
+    "battle_fury" -> ComboLook(GameIcon.SWORD, Color(0xFFE07A6E), GameIcon.WING, WIND_C)
     "bastion" -> ComboLook(GameIcon.SHIELD, GOLD_C, GameIcon.STAR, GOLD_C)
     else -> ComboLook(GameIcon.SPARK, GOLD_C, GameIcon.SPARK, GOLD_C)
 }
