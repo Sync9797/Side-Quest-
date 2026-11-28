@@ -391,7 +391,8 @@ abstract class ScreenshotBase(private val device: String) {
 
     /** A foe you've already caught has a small orb next to its name. */
     @Test fun battleCaughtMark() {
-        val v = vm(sampleState().copy(caught = Bestiary.all.map { it.id }.toSet()))
+        // Every legendary caught would let the hidden legendary answer the hunt instead: it already has.
+        val v = vm(sampleState().copy(caught = Bestiary.all.map { it.id }.toSet(), mythScale = true))
         v.hunt()
         v.chooseLead(null)
         shot("07b_battle_caught") { AppRoot(v) }
