@@ -401,6 +401,8 @@ data class GameState(
     val workoutsCounted: List<String> = emptyList(),
     /** Spell combos discovered (see [Combos]). */
     val combosKnown: Set<String> = emptySet(),
+    /** Legendary (Gold shrine) species beaten at least once: from then on they can be tamed at any shrine. */
+    val bossesBeaten: Set<String> = emptySet(),
     val workoutsSince: Long? = null,
     /** Workout steps counted on [workoutDay] (capped at [Workouts.DAILY_CAP]). */
     val workoutStepsToday: Int = 0,

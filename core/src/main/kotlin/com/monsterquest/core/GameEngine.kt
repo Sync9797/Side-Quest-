@@ -1226,9 +1226,13 @@ object GameEngine {
                         bossCaptured = rec.bossCaptured || r.outcome == BattleOutcome.CAPTURED,
                     )
                     s = s.copy(shrines = s.shrines + (r.shrineId to updated))
+                    // The legendary remembers you wherever you meet it next.
+                    if (r.encounter == EncounterType.BOSS_CHALLENGE || r.encounter == EncounterType.BOSS_TAMING) {
+                        s = s.copy(bossesBeaten = s.bossesBeaten + r.enemy.speciesId)
+                    }
                     if (firstDefeat) {
                         s = s.copy(stats = s.stats.copy(bossesDefeated = s.stats.bossesDefeated + 1))
-                        msg.append(" The shrine's boss can now be tamed on your next visit!")
+                        msg.append(" ${r.enemy.species.name} can now be tamed the next time you meet it, at any Gold shrine!")
                     }
                 }
             }
@@ -2112,7 +2116,8 @@ object GameEngine {
             return withPerfectStats(guardian, 3, seeded) to "silver"
         }
         val boss = Monster.create(species, bossLevel(state.hero.level), seeded).copy(uid = newId(rng))
-        val defeated = state.shrines[shrine.id]?.bossDefeated == true
+        // Beaten once (here, or this legendary at any other shrine, like today's risen one): now it can be tamed.
+        val defeated = state.shrines[shrine.id]?.bossDefeated == true || species.id in state.bossesBeaten
         return boss to (if (defeated) "taming" else "challenge")
     }
 }
