@@ -482,7 +482,7 @@ private fun DenCatchDialog(vm: GameViewModel, c: com.monsterquest.core.DenCatch)
     val bonus = c.throwsTotal - com.monsterquest.core.Dens.BASE_THROWS
     AlertDialog(
         onDismissRequest = {},
-        title = { Text("Tame the ${m.species.name}!") },
+        title = { Text(if (c.restored) "Bind the ${m.species.name} before it flees!" else "Tame the ${m.species.name}!") },
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 MonsterArt(m.species, Modifier.size(110.dp), shiny = m.shiny)
@@ -561,19 +561,20 @@ private fun StarterGiftDialog(vm: GameViewModel) {
     )
 }
 
-/** After beating a villain's team: restore one of their monsters (75% it joins you). */
+/** After beating a villain's team: choose one of their monsters to restore, then bind it like a den's. */
 @Composable
 private fun SpoilsDialog(vm: GameViewModel) {
     val s = vm.state
     val potions = s.count(com.monsterquest.core.Item.RESTORE_POTION)
     AlertDialog(
         onDismissRequest = vm::dismissSpoils,
-        title = { Text("Redeem a cursed monster?") },
+        title = { Text("Restore a cursed monster?") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    "Use a Restore Potion on one of their monsters. There's a 75% chance it joins you, " +
-                        "still carrying the shadow curse until you battle together. You have $potions.",
+                    "Choose one of their monsters and use a Restore Potion on it. The curse loosens, and then you have " +
+                        "${com.monsterquest.core.Villains.RESTORE_THROWS} Binding casts to tame it, as at a den. Tamed, it joins you still " +
+                        "carrying the shadow curse until you battle together. You have $potions.",
                     fontSize = 13.sp,
                 )
                 if (s.storageFull) Text("Your monster storage is full.", color = HpRed, fontSize = 13.sp)

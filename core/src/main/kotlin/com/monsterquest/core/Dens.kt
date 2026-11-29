@@ -26,6 +26,8 @@ data class DenCatch(
     val throwsTotal: Int,
     /** A berry it has eaten: the next throw's odds are multiplied by this (1 = none). */
     val bait: Double = 1.0,
+    /** A villain's monster being restored (see [Villains.redeem]): tamed, it keeps the shadow curse. */
+    val restored: Boolean = false,
 )
 
 /**
@@ -167,6 +169,17 @@ object Dens {
     }
 
     private fun castResult(state: GameState, c: DenCatch, m: Monster, rng: Random, grade: TraceGrade, critical: Boolean, success: Boolean): Update {
+        if (success && c.restored) {
+            // A villain's monster: it accepts your help, still carrying the shadow curse.
+            val joined = m.copy(uid = newId(rng), xp = 0, damage = 0, fainted = false, cursed = true, cureProgress = 0)
+            var s = state.copy(pendingDenCatch = null, monsters = state.monsters + joined, stats = state.stats.tamed(joined))
+            s = GameEngine.addCandy(s, joined.species, GameEngine.TAME_CANDY)
+            return Update(
+                s,
+                (if (critical) "Critical catch! " else "") + "${m.displayName} accepts your help and joins you! +${GameEngine.TAME_CANDY} ${GameEngine.candyName(m.species)}. " +
+                    "It still carries the shadow curse; battle together to lift it.",
+            )
+        }
         if (success) {
             val tamed = m.copy(uid = newId(rng), xp = 0)
             var s = state.copy(
@@ -182,7 +195,7 @@ object Dens {
         }
         val left = c.throwsLeft - 1
         return if (left <= 0) {
-            Update(state.copy(pendingDenCatch = null), "${m.displayName} broke free and slipped back into the wild.")
+            Update(state.copy(pendingDenCatch = null), if (c.restored) "${m.displayName} recovers, but flees into the shadows." else "${m.displayName} broke free and slipped back into the wild.")
         } else {
             Update(state.copy(pendingDenCatch = c.copy(throwsLeft = left, bait = 1.0)), "${m.displayName} broke free (${grade.label.lowercase()} trace)! $left ${if (left == 1) "cast" else "casts"} left.")
         }

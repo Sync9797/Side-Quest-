@@ -685,12 +685,21 @@ class GameTest {
         assertTrue(won.gold > s.gold)
         assertEquals(camp.team.size, won.villainSpoils.size)
         assertTrue(Villains.near(won, 40.7, -74.0, at(27), utc).none { it.id == camp.id })
-        // Redeeming costs a potion; about 75% join.
-        val joins = (1..200).count { Villains.redeem(won, 0, Random(it)).state.monsters.size == won.monsters.size + 1 }
-        assertTrue(joins in 120..180, "about 75%: $joins")
-        val redeemed = (1..50).map { Villains.redeem(won, 0, Random(it)).state }.first { it.monsters.size > won.monsters.size }
-        assertEquals(won.count(Item.RESTORE_POTION) - 1, redeemed.count(Item.RESTORE_POTION))
-        assertTrue(redeemed.villainSpoils.isEmpty())
+        // Restoring costs a potion on the one you choose, then it has to be bound, like a den's monster.
+        val picked = Villains.redeem(won, 1).state
+        assertEquals(won.count(Item.RESTORE_POTION) - 1, picked.count(Item.RESTORE_POTION))
+        assertTrue(picked.villainSpoils.isEmpty())
+        val catch = assertNotNull(picked.pendingDenCatch)
+        assertEquals(camp.team[1].speciesId, catch.monster.speciesId)
+        assertTrue(catch.restored)
+        assertEquals(Villains.RESTORE_THROWS, catch.throwsLeft)
+        // Cast until it joins (or flees, and try again with a fresh roll).
+        val redeemed = (1..200).map { seed ->
+            var x = picked
+            val r = Random(seed)
+            while (x.pendingDenCatch != null) x = Dens.attempt(x, r).state
+            x
+        }.first { it.monsters.size > won.monsters.size }
         val newcomer = redeemed.monsters.last()
         assertTrue(newcomer.cursed)
 

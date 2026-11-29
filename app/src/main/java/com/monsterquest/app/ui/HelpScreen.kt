@@ -185,7 +185,7 @@ private val topics = listOf(
             ),
             section(
                 "People you meet",
-                "Thugs and villains (dark banners) stand on the streets, changing daily: cursed monsters you can't tame. Beat the whole team for loot, then try a Restore Potion to free one (75%).",
+                "Thugs and villains (dark banners) stand on the streets, changing daily: cursed monsters you can't tame. Beat the whole team for loot, then choose one to restore with a Restore Potion and bind it with 5 casts, as at a den; tamed, it joins you still cursed until you battle together.",
                 "Traders (green glow) wait by a grocery store in each neighbourhood (about 400 m), beside its Supply Cache, and sell gear and supplies 20-35% off. Nomads (blue glow) fight alongside two monsters with two swaps each; beat one for gold, Greater Potions and an egg with 3 perfect stats.",
             ),
         ),

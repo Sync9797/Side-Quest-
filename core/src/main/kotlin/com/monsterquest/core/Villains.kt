@@ -54,7 +54,7 @@ data class Thug(
  */
 object Villains {
     const val RANGE_M = 100.0
-    const val REDEEM_CHANCE = 0.75
+
 
     private const val CELL_DEG = 0.006 // ~650 m
     /** Share of map cells with a camp today. */
@@ -155,33 +155,25 @@ object Villains {
         )
     }
 
+    /** Binding casts to tame a restored villain's monster (like a den's). */
+    const val RESTORE_THROWS = Dens.BASE_THROWS
+
     /**
-     * Use a Restore Potion on one of the beaten team's monsters. It joins you
-     * ([REDEEM_CHANCE]) still carrying the shadow curse, or flees. One try per team.
+     * Use a Restore Potion on the one of the beaten team's monsters you choose:
+     * the curse loosens its grip, and then it has to be tamed, the way a den's
+     * monster is ([RESTORE_THROWS] Binding casts, berries allowed). Tamed, it
+     * joins you still carrying the shadow curse; otherwise it flees. One try per team.
      */
-    fun redeem(state: GameState, index: Int, rng: Random = Random.Default): Update {
+    fun redeem(state: GameState, index: Int): Update {
         val m = state.villainSpoils.getOrNull(index) ?: return Update(state, "Nothing to redeem.")
         if (state.count(Item.RESTORE_POTION) <= 0) return Update(state, "You need a Restore Potion.")
         if (state.storageFull) return Update(state, "Monster storage is full.")
-        val inv = state.inventory.toMutableMap().apply {
-            val left = (this[Item.RESTORE_POTION] ?: 0) - 1
-            if (left <= 0) remove(Item.RESTORE_POTION) else put(Item.RESTORE_POTION, left)
-        }
-        val s = state.copy(inventory = inv, villainSpoils = emptyList())
-        return if (rng.nextDouble() < REDEEM_CHANCE) {
-            val joined = m.copy(uid = newId(rng), xp = 0, damage = 0, fainted = false, cursed = true, cureProgress = 0)
-            Update(
-                GameEngine.addCandy(
-                    s.copy(monsters = s.monsters + joined, stats = s.stats.tamed(joined)),
-                    m.species,
-                    GameEngine.TAME_CANDY,
-                ),
-                "${m.displayName} accepts your help and joins you! +${GameEngine.TAME_CANDY} ${GameEngine.candyName(m.species)}. " +
-                    "It still carries the shadow curse; battle together to lift it.",
-            )
-        } else {
-            Update(s, "${m.displayName} recovers, but flees into the shadows.")
-        }
+        val s = state.copy(
+            inventory = GameEngine.removeItems(state.inventory, mapOf(Item.RESTORE_POTION to 1)),
+            villainSpoils = emptyList(),
+            pendingDenCatch = DenCatch("restore:${m.uid}", m.copy(damage = 0, fainted = false), RESTORE_THROWS, RESTORE_THROWS, restored = true),
+        )
+        return Update(s, "The Restore Potion loosens the curse's grip on ${m.displayName}. Now bind it before it flees!")
     }
 
     fun dismissSpoils(state: GameState): GameState = state.copy(villainSpoils = emptyList())
