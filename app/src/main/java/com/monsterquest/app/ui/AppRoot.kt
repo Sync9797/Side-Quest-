@@ -103,6 +103,8 @@ fun AppRoot(vm: GameViewModel, initialTab: Tab = Tab.QUESTS, initialSettings: Bo
         if (vm.availableUpdate == null && !com.monsterquest.core.Looks.due(vm.state) && !vm.farwispIntro) vm.whatsNew?.let { WhatsNewDialog(vm, it) }
         // The hidden legendary reached its evolution level: "Oh?..." (not mid-battle or mid-dungeon).
         if (calm && vm.evolutionShow == null && com.monsterquest.core.Mythic.dueToEvolve(vm.state) != null) MythicOhPopup(vm)
+        // A chest opening, and what came out.
+        vm.boxReveal?.let { ChestReveal(it) { vm.collectBox() } }
         // An evolution playing, over everything.
         vm.evolutionShow?.let { EvolutionScreen(it) { vm.finishEvolution() } }
     }

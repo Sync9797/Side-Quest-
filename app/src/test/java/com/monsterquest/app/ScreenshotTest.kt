@@ -1684,6 +1684,26 @@ abstract class ScreenshotBase(private val device: String) {
         })
     }
 
+    /** Opening a chest: it bursts open and shows what came out. */
+    @Test fun chestReveal() {
+        val base = sampleState()
+        val box = LootBox("open", BoxRarity.EPIC, 0, unlocking = true, walkedMeters = BoxRarity.EPIC.meters)
+        val v = vm(base.copy(lootBoxes = listOf(box)))
+        shot("72_chest_start", advanceMs = 100) { AppRoot(v, Tab.BAG) }
+        rule.runOnIdle {
+            v.openBox("open")
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        }
+        capture("72b_chest_shaking", 600)
+        rule.onNodeWithTag("chest-reveal").assertExists()
+        capture("72c_chest_loot", 3_000)
+        rule.onNodeWithText("You found").assertExists()
+        rule.onNodeWithTag("chest-collect").performClick()
+        capture("72d_after", 300)
+        rule.onNodeWithTag("chest-reveal").assertDoesNotExist()
+        org.junit.Assert.assertTrue(v.state.lootBoxes.none { it.id == "open" })
+    }
+
     /** A finished line's reward, ready to claim in the Journal. */
     @Test fun journalRewards() {
         val g = com.monsterquest.core.BestiaryRewards.lineGoals.first()

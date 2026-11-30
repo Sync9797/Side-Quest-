@@ -43,9 +43,9 @@ import com.monsterquest.core.Spells
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private data class RewardLook(val icon: GameIcon, val text: String, val color: Color)
+internal data class RewardLook(val icon: GameIcon, val text: String, val color: Color)
 
-private fun look(r: Reward): RewardLook = when (r) {
+internal fun look(r: Reward): RewardLook = when (r) {
     is Reward.Gold -> RewardLook(GameIcon.COIN, "+${r.amount} gold", Gold)
     is Reward.Items -> RewardLook(r.item.icon(), if (r.count > 1) "${r.item.label} x${r.count}" else r.item.label, r.item.color())
     is Reward.WeaponDrop -> RewardLook(r.gear.type.icon(), "${r.gear.rarity.label} ${r.gear.name}", r.gear.rarity.color())

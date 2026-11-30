@@ -711,15 +711,31 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openBox(id: String) {
         val ready = state.lootBoxes.find { it.id == id }?.ready == true
+        val box = state.lootBoxes.find { it.id == id }
         val opening = LootBoxes.open(state, id)
         set(opening.update.state)
-        if (ready) {
-            boxResult = opening.update.message
+        if (ready && box != null) {
+            // The chest opens on screen and shows what came out; a boss waits until it's collected.
+            boxReveal = BoxReveal(box.rarity, opening.update.rewards, opening.update.message)
             boxBoss = opening.boss
         } else {
             message = opening.update.message
         }
     }
+
+    /** A chest opening on screen: its rarity and what came out (see ChestReveal). */
+    var boxReveal by mutableStateOf<BoxReveal?>(null)
+        private set
+
+    /** The chest's loot is collected: a Level 4 box's boss now shows itself. */
+    fun collectBox() {
+        val r = boxReveal ?: return
+        boxReveal = null
+        if (boxBoss != null) boxResult = r.message
+    }
+
+    @VisibleForTesting
+    fun debugBoxReveal(r: BoxReveal?) { boxReveal = r }
 
     /** Boss that came out of a Level 4 box; the result dialog's button starts the fight. */
     var boxBoss by mutableStateOf<Monster?>(null)
@@ -1740,3 +1756,6 @@ data class EvolutionShow(
     val shiny: Boolean,
     val message: String,
 )
+
+/** A chest opening: its [rarity], what came out ([rewards]) and the summary [message]. */
+data class BoxReveal(val rarity: com.monsterquest.core.BoxRarity, val rewards: List<com.monsterquest.core.Reward>, val message: String)

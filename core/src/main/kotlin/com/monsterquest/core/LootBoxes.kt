@@ -160,11 +160,13 @@ object LootBoxes {
         val granted = GameEngine.grantLoot(s, GameEngine.Loot(items = items, pages = pages, parts = GameEngine.rollParts(parts, rng, state.hero.level)))
         s = granted.state
         val text = "Level $level box: +$gold gold, ${granted.message}."
-        if (level < 4) return BoxOpening(Update(s, text))
+        // What came out, for the opening animation.
+        val rewards = listOf<Reward>(Reward.Gold(gold)) + granted.rewards
+        if (level < 4) return BoxOpening(Update(s, text, rewards, rewardTitle = "Level $level ${box.rarity.label} box"))
 
         val boss = boxBoss(state.hero.level, rng)
         val kind = if (boss.species.rarity == Rarity.LEGENDARY) "a LEGENDARY" else "a"
-        return BoxOpening(Update(s, "$text Something stirs inside... $kind ${boss.species.name} appears!"), boss)
+        return BoxOpening(Update(s, "$text Something stirs inside... $kind ${boss.species.name} appears!", rewards, rewardTitle = "Level $level ${box.rarity.label} box"), boss)
     }
 
     /** The boss inside a Level 4 box: 20% a legendary, otherwise a top-stage monster. */
