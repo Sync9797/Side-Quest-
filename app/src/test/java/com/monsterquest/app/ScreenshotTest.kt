@@ -1704,6 +1704,23 @@ abstract class ScreenshotBase(private val device: String) {
         org.junit.Assert.assertTrue(v.state.lootBoxes.none { it.id == "open" })
     }
 
+    /** Two saved gear sets under Equipment, and switching between them. */
+    @Test fun gearSets() {
+        var st = sampleState()
+        st = com.monsterquest.core.Loadouts.save(st, 0).state
+        val other = st.gear.first()
+        st = com.monsterquest.core.GameEngine.equip(st, other.id).state
+        st = com.monsterquest.core.Loadouts.save(st, 1).state
+        val v = vm(st)
+        shot("73_gear_sets", advanceMs = 300, content = onBackground {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) { com.monsterquest.app.ui.GearSets(v) }
+        })
+        rule.onNodeWithText("Set 2  (wearing)").assertExists()
+        rule.onNodeWithTag("set-wear-0").performClick()
+        capture("73b_gear_sets_switched", 300)
+        org.junit.Assert.assertTrue(com.monsterquest.core.Loadouts.isWorn(v.state, 0))
+    }
+
     /** A finished line's reward, ready to claim in the Journal. */
     @Test fun journalRewards() {
         val g = com.monsterquest.core.BestiaryRewards.lineGoals.first()

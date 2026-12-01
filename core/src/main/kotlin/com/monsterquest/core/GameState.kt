@@ -403,6 +403,8 @@ data class GameState(
     val combosKnown: Set<String> = emptySet(),
     /** Legendary (Gold shrine) species beaten at least once: from then on they can be tamed at any shrine. */
     val bossesBeaten: Set<String> = emptySet(),
+    /** Two saved gear sets (see [Loadouts]); null: that set is empty. */
+    val loadouts: List<Loadout?> = emptyList(),
     val workoutsSince: Long? = null,
     /** Workout steps counted on [workoutDay] (capped at [Workouts.DAILY_CAP]). */
     val workoutStepsToday: Int = 0,

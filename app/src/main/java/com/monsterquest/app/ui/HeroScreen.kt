@@ -334,6 +334,8 @@ fun HeroScreen(vm: GameViewModel) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
+        GearSets(vm)
+
         SectionTitle("Magic")
         Text(
             "People can't breathe fire like monsters can, so heroes study monster magic and copy it. " +
@@ -835,6 +837,41 @@ private fun SpellPaths(vm: GameViewModel, spell: com.monsterquest.core.Skill, pa
                         enabled = !switching || s.gold >= com.monsterquest.core.SpellMastery.SWITCH_COST,
                         outlined = switching,
                     )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Two saved gear sets under Equipment: save what you're wearing to Set 1 or
+ * Set 2, and switch to a set with one tap (a fast set for one fight, a strong
+ * one for the next).
+ */
+@Composable
+internal fun GearSets(vm: GameViewModel) {
+    val s = vm.state
+    GameCard(Modifier.padding(top = 6.dp).testTag("gear-sets")) {
+        Column {
+            Text("Gear sets", fontWeight = FontWeight.SemiBold)
+            Text(
+                "Save what you're wearing to a set, then switch to it with one tap.",
+                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            repeat(com.monsterquest.core.Loadouts.SLOTS) { i ->
+                val set = com.monsterquest.core.Loadouts.of(s, i)
+                val worn = com.monsterquest.core.Loadouts.isWorn(s, i)
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Set ${i + 1}" + if (worn) "  (wearing)" else "", fontWeight = FontWeight.SemiBold, color = if (worn) Gold else MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                        Text(
+                            set?.let { com.monsterquest.core.Loadouts.names(s, it).joinToString(" • ").ifEmpty { "Nothing worn" } } ?: "Empty",
+                            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,
+                        )
+                    }
+                    SmallButton("Save", { vm.saveLoadout(i) }, Modifier.testTag("set-save-$i"), outlined = true)
+                    Spacer(Modifier.width(6.dp))
+                    SmallButton("Switch", { vm.wearLoadout(i) }, Modifier.testTag("set-wear-$i"), enabled = set != null && !worn)
                 }
             }
         }

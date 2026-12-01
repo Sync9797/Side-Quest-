@@ -747,6 +747,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         boxBoss = null
     }
 
+    /** Saves what's worn as gear set [slot] (0 or 1). */
+    fun saveLoadout(slot: Int) = apply(com.monsterquest.core.Loadouts.save(state, slot))
+    /** Puts on gear set [slot]. */
+    fun wearLoadout(slot: Int) = apply(com.monsterquest.core.Loadouts.wear(state, slot))
+
     fun forge(type: WeaponType) = apply(GameEngine.forge(state, type))
     fun forgeArmor(type: com.monsterquest.core.ArmorType) = apply(GameEngine.forgeArmor(state, type))
     fun smeltArmor(id: String) = apply(GameEngine.smeltArmor(state, id))
