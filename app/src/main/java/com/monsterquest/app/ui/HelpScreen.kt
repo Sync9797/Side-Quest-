@@ -55,6 +55,40 @@ private fun classPaths(): List<HelpSection> = listOf(
     )
 }
 
+/** Loot box rewards and odds, one section per box level. Built from the game's own loot tables. */
+private fun boxRewards(): List<HelpSection> {
+    val lb = com.monsterquest.core.LootBoxes
+    fun pct(x: Double): String {
+        val v = x * 100
+        return if (v >= 10 || v == Math.floor(v)) "${Math.round(v)}%" else "%.1f%%".format(v)
+    }
+    fun range(r: IntRange) = if (r.first == r.last) "${r.first}" else "${r.first} to ${r.last}"
+    val potionOdds = lb.potionOdds().entries.sortedByDescending { it.value }.joinToString(", ") { "${it.key.label} ${pct(it.value)}" }
+    val sessions = listOf(15 to "Under 30 minutes", 30 to "30 to 44 minutes", 45 to "45 to 59 minutes", 60 to "60 to 89 minutes", 90 to "90 to 119 minutes", 120 to "2 hours")
+    val which = HelpSection(
+        "Which box a session gives",
+        sessions.map { (m, label) -> "$label: " + lb.odds(m).entries.joinToString(", ") { "Level ${it.key.level} ${it.key.label} ${it.value}%" } + "." } +
+            "Sessions of 90 minutes or more also halve the walk to open the box.",
+    )
+    return listOf(which) + com.monsterquest.core.BoxRarity.entries.map { r ->
+        val lvl = r.level
+        val draws = lb.potionCount(lvl)
+        val restoreAny = 1 - Math.pow(1 - lb.RESTORE_CHANCE, draws.toDouble())
+        val pts = mutableListOf(
+            "Opens after walking ${r.miles} mile${if (r.miles == 1) "" else "s"}.",
+            "Gold: ${range(lb.goldRange(lvl))} (100%).",
+            "Potions: $draws (100%). Each one is: $potionOdds. Chance of at least one Restore Potion: ${pct(restoreAny)}.",
+        )
+        val parts = lb.partRange(lvl)
+        if (!parts.isEmpty()) pts += "Weapon parts: ${range(parts)} of one random weapon type you can use (100%)."
+        val pages = lb.pageRange(lvl)
+        if (!pages.isEmpty()) pts += "Spell sheets: ${range(pages)} pages for spells you can still improve (100%; unknown spells are twice as likely)."
+        pts += "Farwisp: ${pct(com.monsterquest.core.Farwisp.boxChance(lvl))}."
+        if (lvl == 4) pts += "Boss encounter (100%): a top-stage monster ${lb.BOSS_LEVELS_ABOVE} levels above you, or a legendary ${pct(lb.LEGENDARY_BOSS_CHANCE)} of the time."
+        HelpSection("Level $lvl ${r.label} box", pts)
+    }
+}
+
 private val topics = listOf(
     HelpTopic(
         GameIcon.STAR, "Getting started",
@@ -99,6 +133,7 @@ private val topics = listOf(
             ),
         ),
     ),
+    HelpTopic(GameIcon.CHEST, "Loot box rewards", boxRewards()),
     HelpTopic(
         GameIcon.WALK, "Walking, sleep and health",
         listOf(

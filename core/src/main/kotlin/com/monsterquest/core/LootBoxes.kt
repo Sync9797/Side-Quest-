@@ -120,8 +120,44 @@ object LootBoxes {
 
     private val potions = listOf(Item.POTION, Item.POTION, Item.POTION, Item.GREATER_POTION, Item.MANA_DRAUGHT, Item.PHOENIX_FEATHER)
 
+    /** Each potion draw is a Restore Potion this often; otherwise one from [potions]. */
+    const val RESTORE_CHANCE = 0.08
+
+    fun goldRange(level: Int): IntRange = when (level) {
+        1 -> 30..60
+        2 -> 60..120
+        3 -> 120..200
+        else -> 200..300
+    }
+
+    /** Potion draws in a box: one more than its level. */
+    fun potionCount(level: Int): Int = level + 1
+
+    /** Weapon parts (all of one random weapon type); none in Level 1 boxes. */
+    fun partRange(level: Int): IntRange = when (level) {
+        1 -> IntRange.EMPTY
+        2 -> 2..3
+        3 -> 3..4
+        else -> 4..5
+    }
+
+    /** Spell sheets (pages for spells you can still improve); Level 3 and 4 only. */
+    fun pageRange(level: Int): IntRange = when (level) {
+        1, 2 -> IntRange.EMPTY
+        3 -> 2..3
+        else -> 3..4
+    }
+
+    /** The chance (0 to 1) that one potion draw gives each potion. */
+    fun potionOdds(): Map<Item, Double> =
+        potions.groupingBy { it }.eachCount().mapValues { (_, n) -> (1 - RESTORE_CHANCE) * n / potions.size } +
+            (Item.RESTORE_POTION to RESTORE_CHANCE)
+
     /** Chance that a Level 4 box's boss is a legendary. */
     const val LEGENDARY_BOSS_CHANCE = 0.2
+
+    /** A Level 4 box's boss is this many levels above the hero. */
+    const val BOSS_LEVELS_ABOVE = 4
 
     fun open(state: GameState, id: String, rng: Random = Random.Default): BoxOpening {
         val box = state.lootBoxes.find { it.id == id } ?: return BoxOpening(Update(state, "Box not found."))
@@ -129,29 +165,19 @@ object LootBoxes {
             return BoxOpening(Update(state, "Keep walking! %.1f of %s miles.".format(box.walkedMeters / METERS_PER_MILE, box.milesLabel)))
         }
         val level = box.rarity.level
-        val gold = when (level) {
-            1 -> rng.nextInt(30, 61)
-            2 -> rng.nextInt(60, 121)
-            3 -> rng.nextInt(120, 201)
-            else -> rng.nextInt(200, 301)
-        }
+        val gold = goldRange(level).let { rng.nextInt(it.first, it.last + 1) }
         val items = mutableMapOf<Item, Int>()
-        repeat(level + 1) {
-            val p = if (rng.nextDouble() < 0.08) Item.RESTORE_POTION else potions.random(rng)
+        repeat(potionCount(level)) {
+            val p = if (rng.nextDouble() < RESTORE_CHANCE) Item.RESTORE_POTION else potions.random(rng)
             items[p] = (items[p] ?: 0) + 1
         }
         // Rarely, a Farwisp: likelier in better boxes.
         if (rng.nextDouble() < Farwisp.boxChance(level)) items[Item.FARWISP] = (items[Item.FARWISP] ?: 0) + 1
-        val parts = when (level) {
-            1 -> 0
-            2 -> rng.nextInt(2, 4)
-            3 -> rng.nextInt(3, 5)
-            else -> rng.nextInt(4, 6)
-        }
+        val parts = partRange(level).let { if (it.isEmpty()) 0 else rng.nextInt(it.first, it.last + 1) }
         val pages = mutableMapOf<String, Int>()
         val unknown = GameEngine.pageCandidates(state)
         if (level >= 3 && unknown.isNotEmpty()) {
-            repeat(if (level == 3) rng.nextInt(2, 4) else rng.nextInt(3, 5)) {
+            repeat(pageRange(level).let { rng.nextInt(it.first, it.last + 1) }) {
                 val sp = unknown.random(rng)
                 pages[sp.id] = (pages[sp.id] ?: 0) + 1
             }
@@ -173,7 +199,7 @@ object LootBoxes {
     fun boxBoss(heroLevel: Int, rng: Random): Monster {
         val legendary = rng.nextDouble() < LEGENDARY_BOSS_CHANCE
         val pool = if (legendary) Bestiary.all.filter { it.bossOnly } else Bestiary.bosses.filter { !it.bossOnly }
-        val m = Monster.create(pool.random(rng), heroLevel + 4, rng)
+        val m = Monster.create(pool.random(rng), heroLevel + BOSS_LEVELS_ABOVE, rng)
         return GameEngine.withPerfectStats(m, 2, rng)
     }
 

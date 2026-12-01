@@ -105,6 +105,17 @@ fun AppRoot(vm: GameViewModel, initialTab: Tab = Tab.QUESTS, initialSettings: Bo
         if (calm && vm.evolutionShow == null && com.monsterquest.core.Mythic.dueToEvolve(vm.state) != null) MythicOhPopup(vm)
         // A chest opening, and what came out.
         vm.boxReveal?.let { ChestReveal(it) { vm.collectBox() } }
+        // A finished adventure: one screen with what the team brought back, closed with Next.
+        vm.adventureReveal?.let { r ->
+            RewardReveal(
+                key = r,
+                title = if (r.succeeded) "${r.title}: success!" else "${r.title}: driven back",
+                tint = if (r.succeeded) Gold else HpYellow,
+                rewards = r.rewards,
+                note = r.note,
+                onDone = vm::dismissAdventureResult,
+            )
+        }
         // An evolution playing, over everything.
         vm.evolutionShow?.let { EvolutionScreen(it) { vm.finishEvolution() } }
     }
@@ -354,17 +365,8 @@ private fun AppScreens(vm: GameViewModel, initialTab: Tab, initialSettings: Bool
     // A brand-new player: a short welcome, then the First steps checklist on Home.
     if (com.monsterquest.core.Tutorial.showIntro(state)) WelcomeDialog(state.hero.name) { vm.finishIntro() }
 
-    // A finished adventure: one screen with what the team brought back, closed with Next.
-    vm.adventureReveal?.let { r ->
-        RewardReveal(
-            key = r,
-            title = if (r.succeeded) "${r.title}: success!" else "${r.title}: driven back",
-            tint = if (r.succeeded) Gold else HpYellow,
-            rewards = r.rewards,
-            note = r.note,
-            onDone = vm::dismissAdventureResult,
-        )
-    } ?: vm.adventureResult?.let { text ->
+    // A finished adventure with rewards is a full screen drawn over everything (in AppRoot); this is the plain-text fallback.
+    if (vm.adventureReveal == null) vm.adventureResult?.let { text ->
         AlertDialog(
             onDismissRequest = vm::dismissAdventureResult,
             title = { Text(if (vm.adventureSucceeded) "Adventure complete!" else "Adventure failed") },

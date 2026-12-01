@@ -32,3 +32,24 @@ class RenewalTest {
         assertEquals(1, GameEngine.resetAttributes(s).state.count(Item.RENEWAL_SCROLL))
     }
 }
+
+/** The odds the Help shows match what boxes actually give. */
+class BoxOddsTest {
+    @Test fun potionOddsAddUpAndMatchRolls() {
+        val odds = LootBoxes.potionOdds()
+        assertEquals(1.0, odds.values.sum(), 1e-9)
+        assertEquals(0.08, odds[Item.RESTORE_POTION]!!, 1e-9)
+        assertEquals(0.46, odds[Item.POTION]!!, 1e-9)
+        val rng = kotlin.random.Random(7)
+        var potions = 0
+        val n = 4_000
+        repeat(n) {
+            val s = GameState(lootBoxes = listOf(LootBox("b", BoxRarity.RARE, 0, unlocking = true, walkedMeters = 1e9)))
+            val after = LootBoxes.open(s, "b", rng).update.state
+            potions += after.count(Item.POTION) - s.count(Item.POTION)
+            assert(after.gold - s.gold in LootBoxes.goldRange(2))
+        }
+        // 3 draws a box, 46% each.
+        assertEquals(3 * 0.46, potions.toDouble() / n, 0.06)
+    }
+}
