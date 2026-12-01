@@ -1000,14 +1000,27 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun claimAdventure(id: String) {
         val u = Adventures.claim(state, id, System.currentTimeMillis())
         set(u.state)
-        showRewards(u.rewardTitle, u.rewards)
         adventureSucceeded = u.message.contains("success!")
+        if (u.rewards.isEmpty()) {
+            message = u.message
+            return
+        }
+        // One screen with what they brought back; the sentences that aren't rewards (a fainted monster, a bond grown) go under it.
+        val extra = u.message.split(Regex("(?<=[.!])\\s+")).filter { line ->
+            listOf("fainted", "bond", "egg", "Egg").any { it in line } && "brought back" !in line
+        }.joinToString(" ").ifEmpty { null }
         adventureResult = u.message
+        adventureReveal = AdventureReveal(u.rewardTitle ?: "Adventure", adventureSucceeded, u.rewards, extra)
     }
 
     fun dismissAdventureResult() {
         adventureResult = null
+        adventureReveal = null
     }
+
+    /** A finished adventure, shown as one reward screen (see RewardReveal). */
+    var adventureReveal by mutableStateOf<AdventureReveal?>(null)
+        private set
 
     // ---- weapons -----------------------------------------------------------
 
@@ -1764,3 +1777,6 @@ data class EvolutionShow(
 
 /** A chest opening: its [rarity], what came out ([rewards]) and the summary [message]. */
 data class BoxReveal(val rarity: com.monsterquest.core.BoxRarity, val rewards: List<com.monsterquest.core.Reward>, val message: String)
+
+/** A finished adventure: its [title], whether it [succeeded], what came back and a short [note]. */
+data class AdventureReveal(val title: String, val succeeded: Boolean, val rewards: List<com.monsterquest.core.Reward>, val note: String?)

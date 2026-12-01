@@ -1721,6 +1721,24 @@ abstract class ScreenshotBase(private val device: String) {
         org.junit.Assert.assertTrue(com.monsterquest.core.Loadouts.isWorn(v.state, 0))
     }
 
+    /** A finished adventure: one screen with what the team brought back, closed with Next. */
+    @Test fun adventureReveal() {
+        val base = sampleState()
+        val adv = com.monsterquest.core.Adventure("park:1", "Riverside Park", "The Lost Grove", 1, 10, 60_000L)
+        val v = vm(base.copy(adventures = listOf(com.monsterquest.core.ActiveAdventure(adv, listOf(base.monsters[1].uid), 0L, 1.0))))
+        shot("74_adventure_start", advanceMs = 100) { AppRoot(v, Tab.QUESTS) }
+        rule.runOnIdle {
+            v.claimAdventure("park:1")
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        }
+        capture("74b_adventure_reveal", 2_500)
+        rule.onNodeWithTag("reward-reveal").assertExists()
+        rule.onNodeWithText("Adventure complete!").assertDoesNotExist()
+        rule.onNodeWithTag("reveal-next").performClick()
+        capture("74c_after", 300)
+        rule.onNodeWithTag("reward-reveal").assertDoesNotExist()
+    }
+
     /** A finished line's reward, ready to claim in the Journal. */
     @Test fun journalRewards() {
         val g = com.monsterquest.core.BestiaryRewards.lineGoals.first()

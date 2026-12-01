@@ -61,19 +61,43 @@ import kotlin.math.sin
  * rarity's colour, and what came out pops up one by one with its icon. Tap
  * anywhere to skip ahead; Collect closes it.
  */
+@Composable
+fun ChestReveal(reveal: BoxReveal, onCollect: () -> Unit) = RewardReveal(
+    key = reveal,
+    title = reveal.rarity.let { "Level ${it.level} ${it.label} box" },
+    tint = reveal.rarity.color(),
+    rewards = reveal.rewards,
+    chest = true,
+    button = "Collect",
+    onDone = onCollect,
+)
+
+/**
+ * What you got, on one screen: the [title], each reward popping in with its
+ * icon, an optional [note] below, and one [button] to close it. With [chest],
+ * a chest shakes and bursts open first.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ChestReveal(reveal: BoxReveal, onCollect: () -> Unit) {
-    val open = remember(reveal) { Animatable(0f) }
-    val shown = remember(reveal) { Animatable(0f) }
+fun RewardReveal(
+    key: Any,
+    title: String,
+    tint: Color,
+    rewards: List<Reward>,
+    chest: Boolean = false,
+    note: String? = null,
+    button: String = "Next",
+    onDone: () -> Unit,
+) {
+    val open = remember(key) { Animatable(if (chest) 0f else 1f) }
+    val shown = remember(key) { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    val n = reveal.rewards.size
-    LaunchedEffect(reveal) {
+    val n = rewards.size
+    LaunchedEffect(key) {
         open.animateTo(1f, tween(1_300, easing = LinearEasing))
         shown.animateTo(n.toFloat(), tween(180 * n.coerceAtLeast(1), easing = LinearEasing))
     }
     val p = open.value
-    val tint = reveal.rarity.color()
     // Shaking (to 0.6), then it bursts (to 0.8), then the loot.
     val shake = if (p < 0.6f) sin(p * 70f) * 14f * (p / 0.6f) else 0f
     val burst = ((p - 0.6f) / 0.2f).coerceIn(0f, 1f)
@@ -87,7 +111,7 @@ fun ChestReveal(reveal: BoxReveal, onCollect: () -> Unit) {
                 scope.launch { open.snapTo(1f); shown.snapTo(n.toFloat()) }
             }
             .safeDrawingPadding()
-            .testTag("chest-reveal"),
+            .testTag(if (chest) "chest-reveal" else "reward-reveal"),
         contentAlignment = Alignment.Center,
     ) {
         // Rays of the box's colour once it bursts.
@@ -105,12 +129,9 @@ fun ChestReveal(reveal: BoxReveal, onCollect: () -> Unit) {
             Modifier.widthIn(max = 420.dp).padding(20.dp).verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                reveal.rarity.let { "Level ${it.level} ${it.label} box" },
-                color = tint, fontSize = 18.sp, fontWeight = FontWeight.Bold,
-            )
+            Text(title, color = tint, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Spacer(Modifier.height(12.dp))
-            GIcon(
+            if (chest) GIcon(
                 GameIcon.CHEST,
                 Modifier
                     .size(96.dp)
@@ -129,7 +150,7 @@ fun ChestReveal(reveal: BoxReveal, onCollect: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                reveal.rewards.forEachIndexed { i, r ->
+                rewards.forEachIndexed { i, r ->
                     val a = if (p < 0.8f) 0f else (shown.value - i).coerceIn(0f, 1f)
                     val l = look(r)
                     Column(
@@ -149,8 +170,12 @@ fun ChestReveal(reveal: BoxReveal, onCollect: () -> Unit) {
                     }
                 }
             }
+            note?.let {
+                Spacer(Modifier.height(12.dp))
+                Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            }
             Spacer(Modifier.height(18.dp))
-            Button(onClick = onCollect, enabled = done, modifier = Modifier.width(200.dp).testTag("chest-collect")) { Text("Collect") }
+            Button(onClick = onDone, enabled = done, modifier = Modifier.width(200.dp).testTag(if (chest) "chest-collect" else "reveal-next")) { Text(button) }
         }
     }
 }

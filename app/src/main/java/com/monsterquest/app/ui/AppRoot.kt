@@ -354,7 +354,17 @@ private fun AppScreens(vm: GameViewModel, initialTab: Tab, initialSettings: Bool
     // A brand-new player: a short welcome, then the First steps checklist on Home.
     if (com.monsterquest.core.Tutorial.showIntro(state)) WelcomeDialog(state.hero.name) { vm.finishIntro() }
 
-    vm.adventureResult?.let { text ->
+    // A finished adventure: one screen with what the team brought back, closed with Next.
+    vm.adventureReveal?.let { r ->
+        RewardReveal(
+            key = r,
+            title = if (r.succeeded) "${r.title}: success!" else "${r.title}: driven back",
+            tint = if (r.succeeded) Gold else HpYellow,
+            rewards = r.rewards,
+            note = r.note,
+            onDone = vm::dismissAdventureResult,
+        )
+    } ?: vm.adventureResult?.let { text ->
         AlertDialog(
             onDismissRequest = vm::dismissAdventureResult,
             title = { Text(if (vm.adventureSucceeded) "Adventure complete!" else "Adventure failed") },
