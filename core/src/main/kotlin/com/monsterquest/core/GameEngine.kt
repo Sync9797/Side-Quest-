@@ -136,7 +136,13 @@ object GameEngine {
                 else -> Item.PRISMATIC_CRYSTAL
             },
         )
-        add(if (level < 15) Item.POTION else Item.GREATER_POTION)
+        add(
+            when {
+                level < 15 -> Item.POTION
+                level < 40 -> Item.GREATER_POTION
+                else -> Item.EXPERT_POTION
+            },
+        )
         if (level % 5 == 0) {
             add(
                 when {
@@ -1029,6 +1035,15 @@ object GameEngine {
     /** Heal the hero ([Combatant.HERO_KEY]) or a monster with a potion outside battle. */
     /** How much a healing potion restores for someone with [maxHp] (before capping at full). */
     fun potionHeal(item: Item, maxHp: Int): Int = maxOf(50, (maxHp * item.power).toInt())
+
+    /** HP potions, weakest first. */
+    val hpPotions: List<Item> get() = Item.entries.filter { it.kind == ItemKind.HEAL_HP }.sortedBy { it.power }
+
+    /** The weakest potion you own that heals all of [missing] HP, else the strongest you own; null with none. */
+    fun bestPotion(state: GameState, missing: Int, maxHp: Int): Item? {
+        val owned = hpPotions.filter { state.count(it) > 0 }
+        return owned.firstOrNull { potionHeal(it, maxHp) >= missing } ?: owned.lastOrNull()
+    }
 
     fun usePotion(state: GameState, item: Item, target: String): Update {
         if (state.count(item) <= 0) return Update(state, "No ${item.label} left.")

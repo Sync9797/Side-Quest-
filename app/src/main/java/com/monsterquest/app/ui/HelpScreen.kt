@@ -242,6 +242,7 @@ private val topics = listOf(
             ),
             section(
                 "Losing and healing",
+                "Healing potions: Potion 35% HP, Greater 60%, Expert 80% (from level 20) and Master, a full heal (from level 40). Use them in battle, or from the Bag or a monster's page outside it; Use potion picks the smallest one that heals it fully.",
                 "Knocked-out monsters wake after about 2 hours, or right away with a Restore Potion. Losing a battle costs 10% of your gold.",
                 "Store prices rise if you keep buying the same item (after 3, each costs 15% more, up to 2.5x) and settle back over hours. Walking heals for free.",
             ),

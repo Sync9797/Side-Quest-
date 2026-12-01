@@ -227,7 +227,7 @@ fun Element.color(): Color = Color(palette(this).light)
 
 fun Item.icon(): GameIcon = when (this) {
     Item.POTION -> GameIcon.POTION
-    Item.GREATER_POTION -> GameIcon.GREATER_POTION
+    Item.GREATER_POTION, Item.EXPERT_POTION, Item.MASTER_POTION -> GameIcon.GREATER_POTION
     Item.MANA_DRAUGHT -> GameIcon.POTION
     Item.PHOENIX_FEATHER -> GameIcon.FEATHER
     Item.RESTORE_POTION -> GameIcon.RESTORE
@@ -252,6 +252,8 @@ fun Item.icon(): GameIcon = when (this) {
 
 fun Item.color(): Color = when (this) {
     Item.POTION, Item.GREATER_POTION -> Color(0xFF9CD2BD)
+    Item.EXPERT_POTION -> Color(0xFF7FB8E6)
+    Item.MASTER_POTION -> Color(0xFFEBC678)
     Item.MANA_DRAUGHT -> Color(0xFF9CBFE4)
     Item.PHOENIX_FEATHER -> Color(0xFFF2A198)
     Item.RESTORE_POTION -> Color(0xFFF28B9B)

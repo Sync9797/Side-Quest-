@@ -610,8 +610,10 @@ enum class Item(
     /** Hero level needed to buy it. */
     val minLevel: Int = 0,
 ) {
-    POTION("Potion", ItemKind.HEAL_HP, 0.35, 25, "Restores 35% HP to one ally in battle."),
-    @SerialName("HI_POTION") GREATER_POTION("Greater Potion", ItemKind.HEAL_HP, 0.8, 70, "Restores 80% HP to one ally in battle."),
+    POTION("Potion", ItemKind.HEAL_HP, 0.35, 25, "Restores 35% HP to one ally."),
+    @SerialName("HI_POTION") GREATER_POTION("Greater Potion", ItemKind.HEAL_HP, 0.6, 60, "Restores 60% HP to one ally."),
+    EXPERT_POTION("Expert Potion", ItemKind.HEAL_HP, 0.8, 130, "Restores 80% HP to one ally.", minLevel = 20),
+    MASTER_POTION("Master Potion", ItemKind.HEAL_HP, 1.0, 280, "Restores all HP to one ally.", minLevel = 40),
     @SerialName("ETHER") MANA_DRAUGHT("Mana Draught", ItemKind.HEAL_MP, 20.0, 40, "Restores 20 Energy to the hero."),
     @SerialName("PHOENIX_DOWN") PHOENIX_FEATHER("Phoenix Feather", ItemKind.REVIVE, 0.5, 90, "Revives an ally that fell during this battle, at 50% HP."),
     RESTORE_POTION("Restore Potion", ItemKind.RESTORE, 1.0, 150, "Heals a knocked-out monster after battle. The only cure for fainting."),

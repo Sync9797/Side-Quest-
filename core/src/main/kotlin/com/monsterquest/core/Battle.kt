@@ -2533,7 +2533,7 @@ class Battle(
                 drops[Item.GREATER_POTION] = 1
             } else if (isBoss) {
                 drops[Item.SOVEREIGN_CRYSTAL] = 1
-                drops[Item.GREATER_POTION] = 2
+                drops[Item.EXPERT_POTION] = 2
             } else {
                 // Stronger (team-scaled) monsters drop more, and better.
                 if (rng.nextDouble() < (0.25 * rewardMult).coerceAtMost(0.9)) {
