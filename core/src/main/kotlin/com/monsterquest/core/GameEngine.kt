@@ -299,6 +299,38 @@ object GameEngine {
         )
     }
 
+    /** Puts up to [n] unspent points into [attr] at once (the +5 button). */
+    fun allocatePoints(state: GameState, attr: HeroAttribute, n: Int): Update {
+        val h = state.hero
+        val k = n.coerceAtMost(h.unspentPoints)
+        if (k <= 0) return Update(state, "No points to spend.")
+        val v = h.attr(attr) + k
+        return Update(
+            state.copy(hero = h.copy(attributes = h.attributes + (attr to v), unspentPoints = h.unspentPoints - k)),
+            "${attr.label} increased to $v.",
+        )
+    }
+
+    /** Points placed in attributes so far (what a Scroll of Renewal hands back). */
+    fun placedPoints(hero: Hero): Int = HeroAttribute.entries.sumOf { (hero.attr(it) - STARTING_ATTRIBUTE).coerceAtLeast(0) }
+
+    /**
+     * Reads a Scroll of Renewal: every attribute goes back to its start and
+     * the points placed in them return to spend again. None are lost.
+     */
+    fun resetAttributes(state: GameState): Update {
+        if (state.count(Item.RENEWAL_SCROLL) <= 0) return Update(state, "You need a Scroll of Renewal (sold in the Store).")
+        val h = state.hero
+        val back = placedPoints(h)
+        if (back <= 0) return Update(state, "No points are placed yet.")
+        val hero = h.copy(
+            attributes = h.attributes.mapValues { (a, v) -> if (v > STARTING_ATTRIBUTE) STARTING_ATTRIBUTE else v } +
+                HeroAttribute.entries.filter { it !in h.attributes }.associateWith { STARTING_ATTRIBUTE },
+            unspentPoints = h.unspentPoints + back,
+        )
+        return Update(state.copy(hero = hero, inventory = removeItems(state.inventory, mapOf(Item.RENEWAL_SCROLL to 1))), "The scroll glows: $back point(s) are yours to spend again.")
+    }
+
     /** Claim a level upgrade: the bag and monster storage both grow. */
     fun applyUpgrade(state: GameState): Update {
         if (state.pendingUpgrades <= 0) return Update(state, "No upgrades available. One is earned every $UPGRADE_LEVEL_INTERVAL levels.")

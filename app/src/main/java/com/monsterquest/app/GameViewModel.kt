@@ -497,6 +497,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun claimStarterGift(speciesId: String) = apply(GameEngine.claimStarterGift(state, speciesId))
     fun allocate(attr: HeroAttribute) = apply(GameEngine.allocatePoint(state, attr))
+    fun allocate(attr: HeroAttribute, n: Int) = apply(GameEngine.allocatePoints(state, attr, n))
+    fun resetAttributes() = apply(GameEngine.resetAttributes(state))
     fun chooseClass(cls: HeroClass) = apply(GameEngine.chooseClass(state, cls))
     fun chooseSubclass(sub: com.monsterquest.core.Subclass) = apply(GameEngine.chooseSubclass(state, sub))
     fun learnSkill(slot: Int, skill: com.monsterquest.core.Trait) = apply(GameEngine.learnSkill(state, slot, skill))

@@ -1,6 +1,7 @@
 package com.monsterquest.app.ui
 
 import com.monsterquest.core.GameEngine
+import com.monsterquest.core.STARTING_ATTRIBUTE
 import com.monsterquest.app.ui.art.IconText
 import com.monsterquest.core.ArmorSlot
 import com.monsterquest.app.ui.art.HeroArt
@@ -232,6 +233,10 @@ fun HeroScreen(vm: GameViewModel) {
                         Text("${a.label}: ${h.attr(a)}", fontWeight = FontWeight.SemiBold)
                         Text(a.blurb, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    if (h.unspentPoints >= 5) {
+                        Button(onClick = { vm.allocate(a, 5) }, modifier = Modifier.testTag("plus5-${a.name}")) { Text("+5") }
+                        Spacer(Modifier.width(6.dp))
+                    }
                     Button(onClick = { vm.allocate(a) }, enabled = h.unspentPoints > 0) { Text("+1") }
                 }
             }
@@ -242,6 +247,25 @@ fun HeroScreen(vm: GameViewModel) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp),
         )
+        val scrolls = vm.state.count(com.monsterquest.core.Item.RENEWAL_SCROLL)
+        val placed = GameEngine.placedPoints(h)
+        if (scrolls > 0 || placed > 0) {
+            var askReset by remember { mutableStateOf(false) }
+            OutlinedButton(
+                onClick = { askReset = true },
+                enabled = scrolls > 0 && placed > 0,
+                modifier = Modifier.padding(top = 6.dp).testTag("reset-points"),
+            ) {
+                Text(if (scrolls > 0) "Reset points (Scroll of Renewal x$scrolls)" else "Reset points: needs a Scroll of Renewal from the Store")
+            }
+            if (askReset) AlertDialog(
+                onDismissRequest = { askReset = false },
+                title = { Text("Read a Scroll of Renewal?") },
+                text = { Text("Every attribute goes back to $STARTING_ATTRIBUTE and the $placed point(s) you placed come back to spend again. Uses one scroll.") },
+                confirmButton = { TextButton(onClick = { askReset = false; vm.resetAttributes() }) { Text("Reset") } },
+                dismissButton = { TextButton(onClick = { askReset = false }) { Text("Cancel") } },
+            )
+        }
 
     }
     val progress: @Composable () -> Unit = {

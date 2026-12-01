@@ -258,7 +258,7 @@ private val topics = listOf(
             ),
             section(
                 "Classes and stats",
-                "Each level gives 3 attribute points. At level 5 choose Warrior, Mage or Rogue; at 15 a subclass. Dungeon champions raise a stat for good.",
+                "Each level gives 3 attribute points. At level 5 choose Warrior, Mage or Rogue; at 15 a subclass. Dungeon champions raise a stat for good. With 5 or more points waiting, +5 places five at once. A Scroll of Renewal (Store) sets every attribute back to its start and returns the points you placed to spend again.",
                 "Skills open at levels 30, 45 and ★1 · Lv 10, and rank up every 10 levels.",
             ),
             section(
