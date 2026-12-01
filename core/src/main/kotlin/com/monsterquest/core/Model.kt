@@ -611,17 +611,17 @@ enum class Item(
     val minLevel: Int = 0,
 ) {
     POTION("Potion", ItemKind.HEAL_HP, 0.35, 25, "Restores 35% HP to one ally."),
-    @SerialName("HI_POTION") GREATER_POTION("Greater Potion", ItemKind.HEAL_HP, 0.6, 60, "Restores 60% HP to one ally."),
+    @SerialName("HI_POTION") GREATER_POTION("Greater Potion", ItemKind.HEAL_HP, 0.6, 60, "Restores 60% HP to one ally.", minLevel = 8),
     EXPERT_POTION("Expert Potion", ItemKind.HEAL_HP, 0.8, 130, "Restores 80% HP to one ally.", minLevel = 20),
     MASTER_POTION("Master Potion", ItemKind.HEAL_HP, 1.0, 280, "Restores all HP to one ally.", minLevel = 40),
-    @SerialName("ETHER") MANA_DRAUGHT("Mana Draught", ItemKind.HEAL_MP, 20.0, 40, "Restores 20 Energy to the hero."),
-    @SerialName("PHOENIX_DOWN") PHOENIX_FEATHER("Phoenix Feather", ItemKind.REVIVE, 0.5, 90, "Revives an ally that fell during this battle, at 50% HP."),
+    @SerialName("ETHER") MANA_DRAUGHT("Mana Draught", ItemKind.HEAL_MP, 20.0, 40, "Restores 20 Energy to the hero.", minLevel = 3),
+    @SerialName("PHOENIX_DOWN") PHOENIX_FEATHER("Phoenix Feather", ItemKind.REVIVE, 0.5, 90, "Revives an ally that fell during this battle, at 50% HP.", minLevel = 5),
     RESTORE_POTION("Restore Potion", ItemKind.RESTORE, 1.0, 150, "Heals a knocked-out monster after battle. The only cure for fainting."),
     // Binding Crystals power the Binding Tome's capture spell: one per cast.
     // (Ids stay as they were so saves keep their crystals.)
     @SerialName("TAMING_ORB") BINDING_CRYSTAL("Binding Crystal", ItemKind.CAPTURE, 1.0, 30, "Powers one Binding cast to tame a weakened monster."),
-    @SerialName("GREAT_ORB") RESONANT_CRYSTAL("Resonant Crystal", ItemKind.CAPTURE, 1.5, 80, "Better taming odds, and a little more time to trace.", minLevel = 10),
-    @SerialName("MEGA_ORB") RADIANT_CRYSTAL("Radiant Crystal", ItemKind.CAPTURE, 2.0, 160, "Strong taming odds, and more time to trace.", minLevel = 25),
+    @SerialName("GREAT_ORB") RESONANT_CRYSTAL("Resonant Crystal", ItemKind.CAPTURE, 1.5, 80, "Better taming odds, and a little more time to trace.", minLevel = 12),
+    @SerialName("MEGA_ORB") RADIANT_CRYSTAL("Radiant Crystal", ItemKind.CAPTURE, 2.0, 160, "Strong taming odds, and more time to trace.", minLevel = 30),
     @SerialName("ULTRA_ORB") PRISMATIC_CRYSTAL("Prismatic Crystal", ItemKind.CAPTURE, 2.6, 320, "Very strong taming odds, and even more time to trace.", minLevel = 50),
     @SerialName("MASTER_ORB") SOVEREIGN_CRYSTAL("Sovereign Crystal", ItemKind.CAPTURE, 3.0, 0, "Excellent taming odds. Found at boss shrines."),
     PERFECT_ORB(

@@ -130,16 +130,16 @@ object GameEngine {
         fun add(item: Item, n: Int = 1) { box[item] = (box[item] ?: 0) + n }
         add(
             when {
-                level < 10 -> Item.BINDING_CRYSTAL
-                level < 25 -> Item.RESONANT_CRYSTAL
-                level < 50 -> Item.RADIANT_CRYSTAL
+                level < Item.RESONANT_CRYSTAL.minLevel -> Item.BINDING_CRYSTAL
+                level < Item.RADIANT_CRYSTAL.minLevel -> Item.RESONANT_CRYSTAL
+                level < Item.PRISMATIC_CRYSTAL.minLevel -> Item.RADIANT_CRYSTAL
                 else -> Item.PRISMATIC_CRYSTAL
             },
         )
         add(
             when {
-                level < 15 -> Item.POTION
-                level < 40 -> Item.GREATER_POTION
+                level < Item.GREATER_POTION.minLevel -> Item.POTION
+                level < Item.EXPERT_POTION.minLevel -> Item.GREATER_POTION
                 else -> Item.EXPERT_POTION
             },
         )

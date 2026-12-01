@@ -30,3 +30,24 @@ class PotionsTest {
         assertEquals(Item.POTION, GameEngine.bestPotion(GameState(inventory = mapOf(Item.POTION to 1)), 950, 1000))
     }
 }
+
+/** Healing and catching tiers each unlock at their own level. */
+class UnlockLadderTest {
+    @Test fun everyTierHasItsOwnLevel() {
+        val ladder = Item.entries.filter { it.price > 0 && it.minLevel > 0 && it.kind in setOf(ItemKind.HEAL_HP, ItemKind.HEAL_MP, ItemKind.REVIVE, ItemKind.CAPTURE) }
+        assertEquals(ladder.size, ladder.map { it.minLevel }.toSet().size, ladder.joinToString { "${it.label} ${it.minLevel}" })
+        // Stronger tiers of the same kind unlock later.
+        for (kind in listOf(ItemKind.HEAL_HP, ItemKind.CAPTURE)) {
+            val tiers = Item.entries.filter { it.kind == kind && it.price > 0 }.sortedBy { it.power }
+            assertEquals(tiers.sortedBy { it.minLevel }, tiers)
+        }
+    }
+
+    @Test fun levelUpGiftsAreUnlockedTiers() {
+        for (level in 2..120) {
+            GameEngine.levelBox(level).keys.filter { it.kind == ItemKind.HEAL_HP || it.kind == ItemKind.CAPTURE }.forEach {
+                kotlin.test.assertTrue(it.minLevel <= level || it.price == 0, "$it at $level")
+            }
+        }
+    }
+}

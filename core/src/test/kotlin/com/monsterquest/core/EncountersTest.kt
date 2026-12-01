@@ -371,11 +371,11 @@ class EncountersTest {
 
     @Test
     fun orbsAreLockedByLevelAndThePerfectOrbAlwaysWorks() {
-        assertEquals(listOf(0, 10, 25, 50, 75), listOf(Item.BINDING_CRYSTAL, Item.RESONANT_CRYSTAL, Item.RADIANT_CRYSTAL, Item.PRISMATIC_CRYSTAL, Item.PERFECT_ORB).map { it.minLevel })
+        assertEquals(listOf(0, 12, 30, 50, 75), listOf(Item.BINDING_CRYSTAL, Item.RESONANT_CRYSTAL, Item.RADIANT_CRYSTAL, Item.PRISMATIC_CRYSTAL, Item.PERFECT_ORB).map { it.minLevel })
         assertEquals(2_000, Item.PERFECT_ORB.price)
         val rich = withMonsters(1).copy(gold = 10_000)
-        assertEquals(0, GameEngine.buy(rich.copy(hero = rich.hero.copy(level = 9)), Item.RESONANT_CRYSTAL).state.count(Item.RESONANT_CRYSTAL))
-        assertEquals(1, GameEngine.buy(rich.copy(hero = rich.hero.copy(level = 10)), Item.RESONANT_CRYSTAL).state.count(Item.RESONANT_CRYSTAL))
+        assertEquals(0, GameEngine.buy(rich.copy(hero = rich.hero.copy(level = 11)), Item.RESONANT_CRYSTAL).state.count(Item.RESONANT_CRYSTAL))
+        assertEquals(1, GameEngine.buy(rich.copy(hero = rich.hero.copy(level = 12)), Item.RESONANT_CRYSTAL).state.count(Item.RESONANT_CRYSTAL))
         assertEquals(0, GameEngine.buy(rich.copy(hero = rich.hero.copy(level = 74)), Item.PERFECT_ORB).state.count(Item.PERFECT_ORB))
         assertEquals(1, GameEngine.buy(rich.copy(hero = rich.hero.copy(level = 75)), Item.PERFECT_ORB).state.count(Item.PERFECT_ORB))
         // Better orbs, better odds.

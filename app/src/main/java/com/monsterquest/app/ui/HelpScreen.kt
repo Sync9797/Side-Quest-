@@ -242,7 +242,8 @@ private val topics = listOf(
             ),
             section(
                 "Losing and healing",
-                "Healing potions: Potion 35% HP, Greater 60%, Expert 80% (from level 20) and Master, a full heal (from level 40). Use them in battle, or from the Bag or a monster's page outside it; Use potion picks the smallest one that heals it fully.",
+                "Healing potions: Potion 35% HP, Greater 60%, Expert 80% and Master, a full heal. Use them in battle, or from the Bag or a monster's page outside it; Use potion picks the smallest one that heals it fully.",
+                "Store unlocks, so each tier comes in turn: " + com.monsterquest.core.Item.entries.filter { it.price > 0 && it.minLevel > 0 && (it.kind == com.monsterquest.core.ItemKind.HEAL_HP || it.kind == com.monsterquest.core.ItemKind.HEAL_MP || it.kind == com.monsterquest.core.ItemKind.REVIVE || it.kind == com.monsterquest.core.ItemKind.CAPTURE) }.sortedBy { it.minLevel }.joinToString(", ") { "${it.label} at ${com.monsterquest.core.Stars.levelText(it.minLevel)}" } + ". Potions, Binding Crystals and Restore Potions are there from the start.",
                 "Knocked-out monsters wake after about 2 hours, or right away with a Restore Potion. Losing a battle costs 10% of your gold.",
                 "Store prices rise if you keep buying the same item (after 3, each costs 15% more, up to 2.5x) and settle back over hours. Walking heals for free.",
             ),
