@@ -286,9 +286,18 @@ fun MapScreen(vm: GameViewModel) {
 
     // What's around, as small pills that wrap cleanly instead of one long line.
     val placeCounts: @Composable (Modifier) -> Unit = { mod ->
-        // Only while there's nothing to show yet; later refreshes run quietly behind the map.
+        // While there's nothing to show yet: a spinner, and after a minute the words too.
+        // Later refreshes run quietly behind the map.
         if (vm.loadingPlaces && !vm.placesShowing) {
-            Text("Scanning for shrines…", fontSize = 13.sp, modifier = mod)
+            var slow by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                kotlinx.coroutines.delay(60_000)
+                slow = true
+            }
+            Row(mod.testTag("places-loading"), verticalAlignment = Alignment.CenterVertically) {
+                LoadingRing(Modifier.size(18.dp))
+                if (slow) Text("  Scanning for shrines…", fontSize = 13.sp)
+            }
         } else {
             androidx.compose.foundation.layout.FlowRow(
                 mod,
@@ -1408,5 +1417,15 @@ private fun GymHeroTraining(vm: GameViewModel, v: com.monsterquest.core.Venue, i
             )
             OutlinedButton(onClick = { vm.trainHero(v, a) }, enabled = inRange, modifier = Modifier.testTag("gym-${a.name}")) { Text("+${gt.points(s, v, a)}") }
         }
+    }
+}
+
+/** A small spinning ring while places load (held still in screenshot tests). */
+@Composable
+private fun LoadingRing(modifier: Modifier = Modifier) {
+    if (com.monsterquest.app.ui.art.ArtQuality.stillForTests) {
+        androidx.compose.material3.CircularProgressIndicator(progress = { 0.7f }, modifier = modifier, strokeWidth = 2.5.dp, color = Gold)
+    } else {
+        androidx.compose.material3.CircularProgressIndicator(modifier = modifier, strokeWidth = 2.5.dp, color = Gold)
     }
 }
