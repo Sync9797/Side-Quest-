@@ -66,8 +66,17 @@ data class Hero(
     val subclass: Subclass? = null,
     /** Skills in slot order; slot i opens at [HERO_SKILL_LEVELS][i]. */
     val skills: List<Trait> = emptyList(),
+    /** Today's gym training: one attribute raised until midnight (see [GymTraining]). */
+    val boost: GymBoost? = null,
 ) {
+    /** An attribute as placed (points and champions); [boosted] adds today's gym training. */
     fun attr(a: HeroAttribute): Int = attributes[a] ?: STARTING_ATTRIBUTE
+
+    /** Today's gym training on [a] (0 for the others). */
+    fun boostOn(a: HeroAttribute): Int = boost?.takeIf { it.attr == a }?.points ?: 0
+
+    /** An attribute with today's gym training: what battles use. */
+    fun boosted(a: HeroAttribute): Int = attr(a) + boostOn(a)
 
     /** A spell's rank: 0 if not known yet, otherwise 1..[Spells.MAX_RANK]. */
     fun spellRank(id: String): Int = if (id in knownSpells) (spellRanks[id] ?: 1).coerceIn(1, Spells.MAX_RANK) else 0
@@ -142,7 +151,7 @@ data class Hero(
         }
     }
 
-    private fun stat(a: HeroAttribute) = ((attr(a) + level) * (classMultiplier(a) + bonusPct(a) / 100.0)).toInt()
+    private fun stat(a: HeroAttribute) = ((boosted(a) + level) * (classMultiplier(a) + bonusPct(a) / 100.0)).toInt()
 
     // Effective combat stats; level adds a little to everything so allocating
     // points is a boost rather than the only source of growth.
@@ -153,8 +162,8 @@ data class Hero(
 
     /** Chance (0..1) to dodge an enemy attack; Rogues only. */
     val evasion: Double get() = if (heroClass == HeroClass.ROGUE) classBonus / 200 else 0.0
-    val maxHp: Int get() = (40 + level * 10 + attr(HeroAttribute.DEFENSE) * 3) * (100 + (activeSubclass?.perks?.maxHpPct ?: 0)) / 100
-    val maxMp: Int get() = 10 + attr(HeroAttribute.ENERGY) * 2 + perks.maxEnergy
+    val maxHp: Int get() = (40 + level * 10 + boosted(HeroAttribute.DEFENSE) * 3) * (100 + (activeSubclass?.perks?.maxHpPct ?: 0)) / 100
+    val maxMp: Int get() = 10 + boosted(HeroAttribute.ENERGY) * 2 + perks.maxEnergy
 
     val xpToNext: Int get() = heroXpForNext(level)
 }
@@ -444,6 +453,8 @@ data class GameState(
     /** Gym sessions: the day of the last ones and how many that day (see [XpRules.TRAINING_SHARES]). */
     val trainingDay: Long = -1,
     val trainingCount: Int = 0,
+    /** Days of hero training at each gym, by its key ([GymTraining.key]): the more, the bigger its boost. */
+    val gymVisits: Map<String, Int> = emptyMap(),
     /** The last day the hero studied at an academy (a school). */
     val academyDay: Long = -1,
     /** Trader offers bought ("traderId:index" -> day) and nomads beaten (id -> day). */

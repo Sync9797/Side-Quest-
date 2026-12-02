@@ -224,13 +224,23 @@ fun HeroScreen(vm: GameViewModel) {
         SkillsSection(vm)
 
         SectionTitle(if (h.unspentPoints > 0) "Attributes: ${h.unspentPoints} point(s) to spend!" else "Attributes")
+        com.monsterquest.core.GymTraining.today(vm.state, System.currentTimeMillis())?.let { b ->
+            Text(
+                "Gym training: ${com.monsterquest.core.GymTraining.label(b.attr)} +${b.points} until midnight (${b.gym}).",
+                fontSize = 12.sp, color = HpGreen, modifier = Modifier.padding(bottom = 4.dp),
+            )
+        }
         HeroAttribute.entries.forEach { a ->
             GameCard(Modifier.padding(vertical = 3.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     GIcon(a.icon(), Modifier.size(24.dp), Gold)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("${a.label}: ${h.attr(a)}", fontWeight = FontWeight.SemiBold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("${a.label}: ${h.attr(a)}", fontWeight = FontWeight.SemiBold)
+                            // Today's gym training, until midnight.
+                            if (h.boostOn(a) > 0) Text("  +${h.boostOn(a)} today", fontSize = 12.sp, color = HpGreen, fontWeight = FontWeight.SemiBold)
+                        }
                         Text(a.blurb, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (h.unspentPoints >= 5) {

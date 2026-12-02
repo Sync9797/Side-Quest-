@@ -1342,7 +1342,7 @@ private fun FacilityDialog(vm: GameViewModel, v: com.monsterquest.core.Venue, on
             }
         },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(what)
                 if (closed) {
                     Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1351,6 +1351,7 @@ private fun FacilityDialog(vm: GameViewModel, v: com.monsterquest.core.Venue, on
                     }
                 }
                 if (used) Text("Already used today. Come back tomorrow.", color = HpYellow, modifier = Modifier.padding(top = 6.dp))
+                if (v.role == com.monsterquest.core.VenueRole.GYM) GymHeroTraining(vm, v, inRange, now)
                 if (!inRange) {
                     Text("Walk within ${formatDistance(com.monsterquest.core.Facilities.RANGE_M, vm.state.settings.imperialUnits)} to use it (${distanceText(dist, vm.state.settings.imperialUnits)}).", modifier = Modifier.padding(top = 6.dp))
                     WalkHereButton(vm, v.lat, v.lon, v.name ?: v.kind ?: "Here")
@@ -1360,4 +1361,40 @@ private fun FacilityDialog(vm: GameViewModel, v: com.monsterquest.core.Venue, on
         confirmButton = { TextButton(onClick = { vm.useFacility(v); onDismiss() }, enabled = inRange && !used && !closed) { Text(action) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
     )
+}
+
+/**
+ * Hero training at a gym: pick one attribute to raise until midnight. One a
+ * day (any gym); the same gym's boost grows each day you come back.
+ */
+@Composable
+private fun GymHeroTraining(vm: GameViewModel, v: com.monsterquest.core.Venue, inRange: Boolean, now: Long) {
+    val gt = com.monsterquest.core.GymTraining
+    val s = vm.state
+    androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 8.dp))
+    Text("Train your hero (today only)", fontWeight = FontWeight.SemiBold)
+    val active = gt.today(s, now)
+    if (active != null) {
+        Text(
+            "Today's training: ${gt.label(active.attr)} +${active.points} (at ${active.gym}). It wears off at midnight, and training at another gym won't add to it.",
+            fontSize = 13.sp, color = HpGreen, modifier = Modifier.padding(top = 4.dp),
+        )
+        return
+    }
+    val visits = gt.visits(s, v)
+    Text(
+        (if (visits == 0) "Your first visit: " else "Day ${visits + 1} here: ") + "+${gt.pct(visits)}% to one attribute until midnight. " +
+            "Each day you come back to this gym, its boost grows by ${gt.PCT_PER_VISIT}% (up to ${gt.MAX_PCT}%). One a day: boosts from different gyms don't stack.",
+        fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp),
+    )
+    gt.choices.forEach { a ->
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            GIcon(a.icon(), Modifier.size(20.dp), Gold)
+            Text(
+                "${gt.label(a)}  ${s.hero.attr(a)} → ${s.hero.attr(a) + gt.points(s, v, a)}",
+                fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp).weight(1f),
+            )
+            OutlinedButton(onClick = { vm.trainHero(v, a) }, enabled = inRange, modifier = Modifier.testTag("gym-${a.name}")) { Text("+${gt.points(s, v, a)}") }
+        }
+    }
 }

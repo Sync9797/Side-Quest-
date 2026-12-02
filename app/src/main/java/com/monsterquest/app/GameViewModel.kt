@@ -340,6 +340,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         // A new buddy (first party slot) starts its walk toward candy from zero.
         val today = java.time.LocalDate.now().toEpochDay()
         var s = com.monsterquest.core.Buddy.sync(com.monsterquest.core.Goals.rollover(state, next, today))
+        // Yesterday's gym training wears off at midnight.
+        s = com.monsterquest.core.GymTraining.rollover(s, today)
         // The mystery of the week: a new one each week, revealed by taming one.
         s = com.monsterquest.core.Mystery.track(state, com.monsterquest.core.Mystery.rollover(s, today))
         val walked = s.stats.totalSteps - state.stats.totalSteps
@@ -1632,6 +1634,15 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 else -> com.monsterquest.core.Facilities.train(state, now)
             },
         )
+    }
+
+    /** Hero training at a gym: [attr] raised until midnight (you have to be there). */
+    fun trainHero(v: com.monsterquest.core.Venue, attr: com.monsterquest.core.HeroAttribute) {
+        if (!com.monsterquest.core.World.inReach(distanceTo(v.lat, v.lon), com.monsterquest.core.Facilities.RANGE_M)) {
+            message = "Walk to ${v.name ?: v.kind ?: "the gym"} first (within ${dist(com.monsterquest.core.Facilities.RANGE_M)})."
+            return
+        }
+        apply(com.monsterquest.core.GymTraining.train(state, v, attr, System.currentTimeMillis()))
     }
 
     /** A new player's first dungeon (after the intro). */
