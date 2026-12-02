@@ -262,7 +262,7 @@ class GameMap internal constructor(val fake: Boolean) {
             val id = "mt" + (f.id() ?: "${sub ?: cls}@${"%.5f".format(java.util.Locale.US, pt.latitude())},${"%.5f".format(java.util.Locale.US, pt.longitude())}")
             if (!seen.add(id)) continue
             val role = Venues.roleForPoi(sub, cls, id)
-            if (role != null) venues += Venue(id, f.prop("name"), Venues.kindLabel(sub ?: cls), pt.latitude(), pt.longitude(), role)
+            if (role != null) venues += Venue(id, f.prop("name"), Venues.kindLabel(sub ?: cls), pt.latitude(), pt.longitude(), role, if (role == VenueRole.GYM) Venues.gymSize(f.prop("name"), null) else 0)
             // Landmarks are shrines too (dungeons and services take their place over, as with the place lookup).
             if (role == VenueRole.DUNGEON || role in Venues.FACILITIES) continue
             Venues.shrineForPoi(sub, cls)?.let { (tier, category) ->

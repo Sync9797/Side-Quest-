@@ -40,6 +40,8 @@ data class Venue(
     val lat: Double,
     val lon: Double,
     val role: VenueRole,
+    /** Gyms only: 0 small, 1 mid-size, 2 large (see [Venues.gymSize]). */
+    val size: Int = 0,
 )
 
 /**
@@ -404,6 +406,84 @@ object Venues {
     fun dungeons(state: GameState, venues: List<Venue>, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): List<Dungeon> = plan(state, venues, nowMs, zone).dungeons
     fun traders(state: GameState, venues: List<Venue>, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): List<Trader> = plan(state, venues, nowMs, zone).traders
     fun dens(state: GameState, venues: List<Venue>, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): List<Den> = plan(state, venues, nowMs, zone).dens
+
+    /** Gyms this close to you have their fighters out on the map. */
+    const val GYM_FIGHTS_M = 1_500.0
+
+    /** Gym sizes: a footprint this big (square meters) is mid-size, and this big large. */
+    const val GYM_MID_M2 = 800.0
+    const val GYM_LARGE_M2 = 2_500.0
+    private val largeGymNames = listOf("ymca", "life time", "lifetime", "la fitness", "24 hour", "recreation", "rec center", "rec centre",
+        "sports club", "athletic club", "sportsplex", "community center", "community centre", "leisure centre", "leisure center")
+    private val midGymNames = listOf("planet fitness", "gold's", "golds gym", "crunch", "equinox", "fitness center", "fitness centre", "health club", "club")
+
+    /**
+     * How big a gym is: 0 small, 1 mid-size, 2 large. From its building's
+     * footprint when the map has it, or its name (big chains, recreation
+     * centres and YMCAs are large); whichever says bigger.
+     */
+    fun gymSize(name: String?, areaM2: Double?): Int {
+        val n = name?.lowercase().orEmpty()
+        val byName = when {
+            largeGymNames.any { it in n } -> 2
+            midGymNames.any { it in n } -> 1
+            else -> 0
+        }
+        val byArea = when {
+            areaM2 == null -> 0
+            areaM2 >= GYM_LARGE_M2 -> 2
+            areaM2 >= GYM_MID_M2 -> 1
+            else -> 0
+        }
+        return maxOf(byName, byArea)
+    }
+
+    /** Fights at a gym: sparring partners (friendly) and troublemakers (thugs), more at bigger gyms. */
+    fun gymPartners(size: Int): Int = 1 + size
+    fun gymCrews(size: Int): Int = size
+
+    private val sparringNames = listOf(
+        "Coach Tamsin", "Iron Bram", "Coach Odile", "Spotter Kai", "Coach Renna", "Lifter Moss", "Coach Petra",
+        "Sprinter Jules", "Trainer Wynn", "Coach Delphine", "Boxer Saoirse", "Climber Ezra",
+    )
+
+    /** A spot [k] of [n] in a ring [radiusM] around a gym. */
+    private fun ringSpot(v: Venue, k: Int, n: Int, radiusM: Double, turn: Double): Pair<Double, Double> {
+        val a = Math.toRadians(turn + 360.0 * k / n.coerceAtLeast(1))
+        return (v.lat + radiusM * kotlin.math.sin(a) / 111_320.0) to (v.lon + radiusM * cos(a) / (111_320.0 * cos(Math.toRadians(v.lat))))
+    }
+
+    /**
+     * Today's fights at gyms: sparring partners who want a fair fight (they
+     * fight like nomads, and pay like them) and troublemakers who hang
+     * around outside (thug crews). Small gyms have one partner; mid-size gyms
+     * two partners and a crew; large gyms three partners and two crews.
+     */
+    fun gymFights(state: GameState, gyms: List<Venue>, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): Pair<List<VillainCamp>, List<Nomad>> {
+        val day = epochDay(nowMs, zone)
+        val camps = mutableListOf<VillainCamp>()
+        val partners = mutableListOf<Nomad>()
+        for (v in gyms.filter { it.role == VenueRole.GYM }) {
+            val size = maxOf(v.size, gymSize(v.name, null))
+            val turn = Math.floorMod(v.id.hashCode(), 360).toDouble()
+            val p = gymPartners(size)
+            for (k in 0 until p) {
+                val id = "ng:${v.id}:$day:$k"
+                if (id in state.nomadsBeaten) continue
+                val r = rng(id, day, 8)
+                val (lat, lon) = ringSpot(v, k, p, 28.0, turn)
+                partners += Wanderers.makeNomad(state, id, lat, lon, r, sparringNames.random(r))
+            }
+            val c = gymCrews(size)
+            for (k in 0 until c) {
+                val id = "vg:${v.id}:$day:$k"
+                if (id in state.villainsDefeated) continue
+                val (lat, lon) = ringSpot(v, k, c, 55.0, turn + 90)
+                camps += Villains.makeCamp(state, id, lat, lon, rng(id, day, 9))
+            }
+        }
+        return camps to partners
+    }
 
     /**
      * Thug crews and villains standing on real streets today, spread apart. At

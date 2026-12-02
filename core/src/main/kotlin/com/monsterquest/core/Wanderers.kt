@@ -156,14 +156,20 @@ object Wanderers {
         return scan(lat, lon, day, 0x40ad, NOMAD_CHANCE) { x, y, r ->
             val id = "n:$day:$x:$y"
             if (id in state.nomadsBeaten) return@scan null
-            val level = (state.hero.level + 1 + r.nextInt(3)).coerceAtLeast(3)
-            val team = List(NOMAD_ACTIVE + NOMAD_SWAPS) {
-                val lvl = (level + r.nextInt(-1, 2)).coerceAtLeast(2)
-                Monster.create(Bestiary.trained(r, lvl), lvl, r).withWildMoves(r)
-            }
-            val cls = listOf(HeroClass.WARRIOR, HeroClass.MAGE, HeroClass.ROGUE).random(r)
-            Nomad(id, nomadNames.random(r), (x + r.nextDouble()) * CELL_DEG, (y + r.nextDouble()) * CELL_DEG, level, team, cls)
+            makeNomad(state, id, (x + r.nextDouble()) * CELL_DEG, (y + r.nextDouble()) * CELL_DEG, r)
         }
+    }
+
+    /** A nomad (or a gym's sparring partner, see [Venues.gymFights]) at [lat], [lon]: a little above the hero's level. */
+    fun makeNomad(state: GameState, id: String, lat: Double, lon: Double, r: Random, name: String? = null): Nomad {
+        val level = (state.hero.level + 1 + r.nextInt(3)).coerceAtLeast(3)
+        val team = List(NOMAD_ACTIVE + NOMAD_SWAPS) {
+            val lvl = (level + r.nextInt(-1, 2)).coerceAtLeast(2)
+            Monster.create(Bestiary.trained(r, lvl), lvl, r).withWildMoves(r)
+        }
+        val cls = listOf(HeroClass.WARRIOR, HeroClass.MAGE, HeroClass.ROGUE).random(r)
+        val shown = name ?: nomadNames.random(r)
+        return Nomad(id, shown, lat, lon, level, team, cls)
     }
 
     /**

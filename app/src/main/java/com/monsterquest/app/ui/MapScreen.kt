@@ -1351,7 +1351,18 @@ private fun FacilityDialog(vm: GameViewModel, v: com.monsterquest.core.Venue, on
                     }
                 }
                 if (used) Text("Already used today. Come back tomorrow.", color = HpYellow, modifier = Modifier.padding(top = 6.dp))
-                if (v.role == com.monsterquest.core.VenueRole.GYM) GymHeroTraining(vm, v, inRange, now)
+                if (v.role == com.monsterquest.core.VenueRole.GYM) {
+                    // Bigger gyms draw more fighters: sparring partners, and troublemakers outside.
+                    val size = maxOf(v.size, com.monsterquest.core.Venues.gymSize(v.name, null))
+                    val partners = com.monsterquest.core.Venues.gymPartners(size)
+                    val crews = com.monsterquest.core.Venues.gymCrews(size)
+                    Text(
+                        listOf("A small gym", "A mid-size gym", "A large gym")[size.coerceIn(0, 2)] + ": $partners sparring partner${if (partners == 1) "" else "s"}" +
+                            (if (crews > 0) " and $crews troublemaker crew${if (crews == 1) "" else "s"}" else "") + " around it each day.",
+                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp),
+                    )
+                    GymHeroTraining(vm, v, inRange, now)
+                }
                 if (!inRange) {
                     Text("Walk within ${formatDistance(com.monsterquest.core.Facilities.RANGE_M, vm.state.settings.imperialUnits)} to use it (${distanceText(dist, vm.state.settings.imperialUnits)}).", modifier = Modifier.padding(top = 6.dp))
                     WalkHereButton(vm, v.lat, v.lon, v.name ?: v.kind ?: "Here")

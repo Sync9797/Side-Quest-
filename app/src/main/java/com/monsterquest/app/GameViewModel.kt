@@ -1457,7 +1457,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val (lat, lon) = location ?: return emptyList<VillainCamp>() to emptyList()
         val key = listOf(System.identityHashCode(state), System.identityHashCode(venues), System.identityHashCode(streets), nowMs / 10_000, (lat * 2000).toInt(), (lon * 2000).toInt())
         if (key == nearKey) return nearCache
-        nearCache = computeVillains(nowMs, lat, lon) to com.monsterquest.core.Wanderers.nomadsNear(state, lat, lon, nowMs)
+        // Gyms near you add sparring partners and troublemakers (more at bigger gyms).
+        val gyms = facilitiesNear().filter { it.role == com.monsterquest.core.VenueRole.GYM && com.monsterquest.core.World.distanceMeters(lat, lon, it.lat, it.lon) < com.monsterquest.core.Venues.GYM_FIGHTS_M }
+        val (gymCrews, partners) = com.monsterquest.core.Venues.gymFights(state, gyms, nowMs)
+        nearCache = (computeVillains(nowMs, lat, lon) + gymCrews) to (com.monsterquest.core.Wanderers.nomadsNear(state, lat, lon, nowMs) + partners)
         nearKey = key
         return nearCache
     }

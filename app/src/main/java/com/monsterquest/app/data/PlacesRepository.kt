@@ -159,6 +159,8 @@ object PlacesRepository {
               relation($bbox)["natural"="water"];
             )->.water;
             .water out geom($bbox);
+            wr($bbox)["leisure"="fitness_centre"]->.gyms;
+            .gyms out bb;
             way($bbox)["highway"~"^(residential|living_street|pedestrian|unclassified|tertiary|secondary)$"]->.streets;
             .streets out geom($bbox);
         """.trimIndent()
@@ -211,6 +213,19 @@ object PlacesRepository {
                 val lo = o["lon"]?.jsonPrimitive?.doubleOrNull ?: return@forEach
                 addWater(la, lo)
             }
+        }
+        // Gym buildings' footprints (from their bounding boxes), to tell big gyms from small ones.
+        val gymArea = mutableMapOf<String, Double>()
+        for (el in elements) {
+            val o = el.jsonObject
+            val b = o["bounds"]?.jsonObject ?: continue
+            val minLat = b["minlat"]?.jsonPrimitive?.doubleOrNull ?: continue
+            val minLon = b["minlon"]?.jsonPrimitive?.doubleOrNull ?: continue
+            val maxLat = b["maxlat"]?.jsonPrimitive?.doubleOrNull ?: continue
+            val maxLon = b["maxlon"]?.jsonPrimitive?.doubleOrNull ?: continue
+            val h = World.distanceMeters(minLat, minLon, maxLat, minLon)
+            val w = World.distanceMeters(minLat, minLon, minLat, maxLon)
+            gymArea["${o.str("type")}${o.str("id")}"] = h * w
         }
         for (el in elements) {
             val o = el.jsonObject
@@ -268,7 +283,8 @@ object PlacesRepository {
             if (role != null) {
                 val list = venues.getOrPut(key) { mutableListOf() }
                 if (list.none { it.role == role && World.distanceMeters(it.lat, it.lon, lat, lon) < 25 }) {
-                    list += Venue(placeId, tags.str("name"), kindLabel(amenity ?: healthcare?.let { if (it == "doctor") "doctors" else it }, leisure, tourism, historic, shop), lat, lon, role)
+                    val size = if (role == VenueRole.GYM) com.monsterquest.core.Venues.gymSize(tags.str("name"), gymArea[placeId]) else 0
+                    list += Venue(placeId, tags.str("name"), kindLabel(amenity ?: healthcare?.let { if (it == "doctor") "doctors" else it }, leisure, tourism, historic, shop), lat, lon, role, size)
                 }
                 // Dungeons and services take the place over; stores, parks, fountains and bars keep their shrine too.
                 if (role == VenueRole.DUNGEON || role in com.monsterquest.core.Venues.FACILITIES) continue
