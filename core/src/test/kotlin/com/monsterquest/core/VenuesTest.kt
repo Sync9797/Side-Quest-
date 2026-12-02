@@ -115,7 +115,12 @@ class VenuesTest {
     @Test
     fun mapTilePlacesGetRoles() {
         assertEquals(VenueRole.DUNGEON, Venues.roleForPoi("cafe", "cafe", "a"))
-        assertEquals(VenueRole.DUNGEON, Venues.roleForPoi("doctors", "hospital", "a"))
+        // Doctor's offices and clinics heal now; dentists still hold dungeons.
+        assertEquals(VenueRole.PHARMACY, Venues.roleForPoi("doctors", "hospital", "a"))
+        assertEquals(VenueRole.PHARMACY, Venues.roleForPoi("clinic", "hospital", "a"))
+        assertEquals(VenueRole.DUNGEON, Venues.roleForPoi("dentist", "hospital", "a"))
+        // Traders stand by all kinds of stores.
+        for (shop in listOf("mall", "sports", "hardware", "clothes", "electronics", "video_games")) assertEquals(VenueRole.MARKET, Venues.roleForPoi(shop, "shop", "a"), shop)
         assertEquals(VenueRole.MARKET, Venues.roleForPoi("supermarket", "grocery", "a"))
         assertEquals(VenueRole.PHARMACY, Venues.roleForPoi("pharmacy", "pharmacy", "a"))
         assertEquals(VenueRole.HOSPITAL, Venues.roleForPoi("hospital", "hospital", "a"))

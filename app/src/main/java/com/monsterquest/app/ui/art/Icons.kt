@@ -101,7 +101,8 @@ enum class GameIcon(internal vararg val parts: IconPart) {
     SANDALS(fill("M4 17h16v3H4z"), line("M8 17l2-6 2 6M12 11l3 6")),
 
     // Exploration
-    BATTERY(line("M3 7h15v10H3z"), line("M18 10h3v4h-3"), fill("M5 9h4v6H5z")),
+    // A battery with a leaf in it: the power saver.
+    BATTERY(line("M3 7h15v10H3z"), line("M18 10h3v4h-3"), fill("M6.5 15.5C6.5 11.5 9.5 9 14.5 9c0 4-3 6.5-8 6.5z"), cut("M7.5 14.5l4.5-3.5")),
     LURE(fill("M12 2c3 4 5 6 5 10a5 5 0 0 1-10 0c0-4 2-6 5-10z"), line("M5 20q7-4 14 0"), cut("M12 9v6")),
     BOOK(fill("M4 4h7a2 2 0 0 1 1 1v16a3 3 0 0 0-3-2H4zM20 4h-7a2 2 0 0 0-1 1v16a3 3 0 0 1 3-2h5z")),
     PAW(fill("M12 12.5c3 0 5.5 3 5.5 5.5 0 2-2 2.5-3 2.5-1.2 0-1.5-.6-2.5-.6s-1.3.6-2.5.6c-1 0-3-.5-3-2.5 0-2.5 2.5-5.5 5.5-5.5z"), fill("M5 9a2 2.4 0 1 0 4 0a2 2.4 0 1 0 -4 0"), fill("M8.5 5a2 2.4 0 1 0 4 0a2 2.4 0 1 0 -4 0"), fill("M11.5 5a2 2.4 0 1 0 4 0a2 2.4 0 1 0 -4 0"), fill("M15 9a2 2.4 0 1 0 4 0a2 2.4 0 1 0 -4 0")),

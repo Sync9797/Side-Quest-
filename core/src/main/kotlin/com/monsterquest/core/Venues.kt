@@ -10,11 +10,11 @@ import kotlin.random.Random
 /** What a real place hosts on the map. */
 @Serializable
 enum class VenueRole {
-    /** Coffee shops, doctor's offices and most restaurants: a dungeon. */
+    /** Coffee shops, dentists and most restaurants: a dungeon. */
     DUNGEON,
-    /** Grocery stores: a trader (beside the store's Supply Cache). */
+    /** Stores (grocery, malls, sports, hobby, hardware, clothes...): a trader (beside the store's Supply Cache). */
     MARKET,
-    /** Pharmacies: an infirmary, a free full heal once a day. */
+    /** Pharmacies, clinics, doctor's offices and health centres: an infirmary, a free full heal once a day. */
     PHARMACY,
     /** Gyms: a training ground, a torch for party XP. */
     GYM,
@@ -61,8 +61,8 @@ data class VenuePlan(
 
 /**
  * Puts the day's dungeons, traders, dens and thugs at real places: a dungeon
- * in every coffee shop, doctor's office and most restaurants, a trader at
- * every grocery store, and each day some of those spots are taken over by a
+ * in every coffee shop, dentist and most restaurants, a trader at
+ * a store in every neighbourhood, and each day some of those spots are taken over by a
  * den (at that exact spot). Thugs and villains turn up along real streets.
  * Where there's no map data (offline, or very rural), the old scattered
  * placement fills in.
@@ -148,6 +148,13 @@ object Venues {
         }
     }
 
+    /** Shops with a trader by the door: groceries, and stores you'd shop for gear and supplies in. */
+    val MARKET_SHOPS = setOf(
+        "supermarket", "convenience", "grocery", "greengrocer", "mall", "department_store", "general", "variety_store",
+        "sports", "outdoor", "hobby", "video_games", "games", "comic", "garden_centre", "hardware", "doityourself",
+        "clothes", "shoes", "electronics",
+    )
+
     /** Share of restaurants that hold a dungeon. */
     const val RESTAURANT_DUNGEON_PCT = 70
     /** Two places of the same role closer than this are the same place. */
@@ -160,12 +167,12 @@ object Venues {
     fun roleForPoi(subclass: String?, cls: String?, id: String): VenueRole? {
         val v = subclass ?: cls ?: return null
         return when (v) {
-            "pharmacy", "chemist" -> VenueRole.PHARMACY
+            "pharmacy", "chemist", "doctors", "doctor", "clinic", "health_centre", "centre" -> VenueRole.PHARMACY
             "hospital" -> VenueRole.HOSPITAL
             "fitness_centre", "gym" -> VenueRole.GYM
-            "cafe", "coffee", "doctors", "doctor", "clinic", "dentist" -> VenueRole.DUNGEON
+            "cafe", "coffee", "dentist" -> VenueRole.DUNGEON
             "restaurant", "fast_food" -> if (Math.floorMod(id.hashCode(), 100) < RESTAURANT_DUNGEON_PCT) VenueRole.DUNGEON else null
-            "supermarket", "convenience", "grocery", "greengrocer" -> VenueRole.MARKET
+            in MARKET_SHOPS -> VenueRole.MARKET
             "park", "garden" -> VenueRole.NATURE
             "fountain" -> VenueRole.WATERSIDE
             "bar", "pub", "nightclub", "biergarten" -> VenueRole.NIGHTLIFE
@@ -210,7 +217,11 @@ object Venues {
             "cafe" to "Coffee shop", "doctors" to "Doctor's office", "doctor" to "Doctor's office", "clinic" to "Clinic",
             "dentist" to "Dentist", "pharmacy" to "Pharmacy", "chemist" to "Pharmacy", "hospital" to "Hospital",
             "fitness_centre" to "Gym", "supermarket" to "Supermarket", "convenience" to "Convenience store",
-            "grocery" to "Grocery store", "greengrocer" to "Greengrocer", "fast_food" to "Fast food", "pub" to "Pub",
+            "grocery" to "Grocery store", "greengrocer" to "Greengrocer", "mall" to "Shopping mall", "department_store" to "Department store",
+            "sports" to "Sports store", "outdoor" to "Outdoor store", "hobby" to "Hobby shop", "video_games" to "Game store", "games" to "Game store",
+            "comic" to "Comic shop", "garden_centre" to "Garden centre", "hardware" to "Hardware store", "doityourself" to "Hardware store",
+            "variety_store" to "Variety store", "general" to "General store", "clothes" to "Clothing store", "shoes" to "Shoe store",
+            "electronics" to "Electronics store", "health_centre" to "Health centre", "centre" to "Health centre", "fast_food" to "Fast food", "pub" to "Pub",
             "nightclub" to "Nightclub", "biergarten" to "Beer garden",
             "school" to "School", "college" to "College", "university" to "University",
         )
@@ -247,7 +258,7 @@ object Venues {
     /** Each block of about this size (meters) holds at most one venue dungeon a day; the other spots there rest. */
     const val DUNGEON_CELL_M = 300.0
     /** And at most one trader per this size. */
-    const val TRADER_CELL_M = 400.0
+    const val TRADER_CELL_M = 250.0
     /** Chance a cell's runner-up spot holds a den today instead of resting. */
     const val LEFTOVER_DEN_CHANCE = 0.35
     /** Scattered ones fill in wherever no real-place dungeon, den or trader is this close. */

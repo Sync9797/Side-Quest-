@@ -276,7 +276,7 @@ fun MapScreen(vm: GameViewModel) {
     }
     // Turning the map by hand stops it following the phone.
     val onUserTurn: () -> Unit = { if (vm.state.settings.followHeading) vm.updateSettings { it.copy(followHeading = false) } }
-    // Read cafés, doctors, groceries and streets out of the map's own tiles once it settles.
+    // Read cafés, clinics, stores and streets out of the map's own tiles once it settles.
     LaunchedEffect(gameMap.styleReady, loc?.let { (it.first * 500).toInt() to (it.second * 500).toInt() }) {
         if (!gameMap.styleReady) return@LaunchedEffect
         // Give the tiles a moment to arrive.

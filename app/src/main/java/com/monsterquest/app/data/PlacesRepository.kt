@@ -51,8 +51,7 @@ object PlacesRepository {
     /** Share of restaurants that hold a dungeon (the rest stay item shrines). */
     private const val RESTAURANT_DUNGEON_PCT = 70
 
-    private val groceryShops = setOf("supermarket", "convenience", "grocery", "greengrocer")
-    private val doctorAmenity = setOf("doctors", "clinic", "dentist")
+    private val groceryShops = com.monsterquest.core.Venues.MARKET_SHOPS
 
     private val silverAmenity = setOf("cinema", "nightclub", "casino")
     private val silverLeisure = setOf("bowling_alley", "amusement_arcade", "sports_centre", "escape_game", "miniature_golf")
@@ -146,12 +145,12 @@ object PlacesRepository {
             [out:json][timeout:90];
             (
               nwr($bbox)["amenity"~"^(cafe|restaurant|fast_food|ice_cream|library|pub|bar|food_court|cinema|theatre|arts_centre|nightclub|casino|post_office|townhall|community_centre|fountain|place_of_worship|marketplace|doctors|clinic|dentist|pharmacy|hospital|school|college|university)$"];
-              nwr($bbox)["healthcare"~"^(doctor|clinic|dentist|pharmacy|hospital)$"];
+              nwr($bbox)["healthcare"~"^(doctor|clinic|centre|dentist|pharmacy|hospital)$"];
               nwr($bbox)["leisure"="fitness_centre"]["name"];
               nwr($bbox)["leisure"~"^(park|garden|playground|fitness_station|stadium|bowling_alley|amusement_arcade|water_park|sports_centre|escape_game|miniature_golf)$"]["name"];
               nwr($bbox)["tourism"~"^(museum|theme_park|zoo|aquarium|attraction|artwork|viewpoint|picnic_site)$"];
               nwr($bbox)["historic"~"^(castle|monument|fort|ruins)$"];
-              nwr($bbox)["shop"~"^(books|supermarket|convenience|grocery|greengrocer|bakery|mall|department_store|gift|music|video_games|games|toys|sports|outdoor|florist|garden_centre|art|comic|hobby)$"]["name"];
+              nwr($bbox)["shop"~"^(books|supermarket|convenience|grocery|greengrocer|bakery|mall|department_store|gift|music|video_games|games|toys|sports|outdoor|florist|garden_centre|art|comic|hobby|hardware|doityourself|variety_store|general|clothes|shoes|electronics)$"]["name"];
             )->.places;
             .places out center;
             (
@@ -250,13 +249,15 @@ object PlacesRepository {
             val shop = tags.str("shop")
             val placeId = "${o.str("type")}${o.str("id")}"
             val healthcare = tags.str("healthcare")
-            // Coffee shops, doctor's offices and most restaurants hold dungeons; grocery stores host traders.
+            // Coffee shops, dentists and most restaurants hold dungeons; stores host traders.
             val role = when {
-                amenity == "pharmacy" || healthcare == "pharmacy" -> VenueRole.PHARMACY
+                // Pharmacies, clinics, doctor's offices and health centres heal.
+                amenity == "pharmacy" || healthcare == "pharmacy" || amenity == "doctors" || amenity == "clinic" ||
+                    healthcare in setOf("doctor", "clinic", "centre") -> VenueRole.PHARMACY
                 amenity == "hospital" || healthcare == "hospital" -> VenueRole.HOSPITAL
                 amenity == "school" || amenity == "college" || amenity == "university" -> VenueRole.SCHOOL
                 leisure == "fitness_centre" -> VenueRole.GYM
-                amenity == "cafe" || amenity in doctorAmenity || healthcare in setOf("doctor", "clinic", "dentist") -> VenueRole.DUNGEON
+                amenity == "cafe" || amenity == "dentist" || healthcare == "dentist" -> VenueRole.DUNGEON
                 (amenity == "restaurant" || amenity == "fast_food") && Math.floorMod(placeId.hashCode(), 100) < RESTAURANT_DUNGEON_PCT -> VenueRole.DUNGEON
                 shop in groceryShops -> VenueRole.MARKET
                 leisure == "park" || leisure == "garden" -> VenueRole.NATURE
@@ -308,6 +309,8 @@ object PlacesRepository {
             "gift" to "Gift shop", "music" to "Music store", "video_games" to "Game store", "games" to "Game store",
             "toys" to "Toy store", "sports" to "Sports store", "outdoor" to "Outdoor store", "florist" to "Florist",
             "garden_centre" to "Garden centre", "art" to "Art shop", "comic" to "Comic shop", "hobby" to "Hobby shop",
+            "hardware" to "Hardware store", "doityourself" to "Hardware store", "variety_store" to "Variety store", "general" to "General store",
+            "clothes" to "Clothing store", "shoes" to "Shoe store", "electronics" to "Electronics store", "centre" to "Health centre",
             "fast_food" to "Fast food", "ice_cream" to "Ice cream", "food_court" to "Food court",
             "post_office" to "Post office", "townhall" to "Town hall", "community_centre" to "Community centre",
             "place_of_worship" to "Place of worship", "arts_centre" to "Arts centre", "fitness_station" to "Fitness station",
