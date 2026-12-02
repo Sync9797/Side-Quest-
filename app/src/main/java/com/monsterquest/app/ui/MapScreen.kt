@@ -286,7 +286,8 @@ fun MapScreen(vm: GameViewModel) {
 
     // What's around, as small pills that wrap cleanly instead of one long line.
     val placeCounts: @Composable (Modifier) -> Unit = { mod ->
-        if (vm.loadingPlaces) {
+        // Only while there's nothing to show yet; later refreshes run quietly behind the map.
+        if (vm.loadingPlaces && !vm.placesShowing) {
             Text("Scanning for shrines…", fontSize = 13.sp, modifier = mod)
         } else {
             androidx.compose.foundation.layout.FlowRow(

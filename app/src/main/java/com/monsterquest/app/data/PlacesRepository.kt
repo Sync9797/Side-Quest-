@@ -42,6 +42,8 @@ object PlacesRepository {
     private const val RADIUS_M = 1500.0
     /** Tiles are looked up again after this long (places open and close). */
     private const val REFRESH_MS = 30L * 24 * 60 * 60_000
+    /** Answers that mean the lookup server is busy, not that the area is too big. */
+    private val BUSY = listOf("HTTP 429", "HTTP 502", "HTTP 503", "HTTP 504")
     /** Water outlines are thinned to a point every this many meters. */
     private const val WATER_STEP_M = 80.0
     private const val MAX_WATER_POINTS = 600
@@ -103,6 +105,12 @@ object PlacesRepository {
             val parts = try {
                 listOf(fetch(row, userAgent, nowMs))
             } catch (e: Exception) {
+                // The server is busy (too many requests, or overloaded): stop here and try again later,
+                // rather than spend minutes asking it tile by tile.
+                if (e.message?.let { m -> BUSY.any { it in m } } == true) {
+                    Log.w("SideQuest", "Overpass is busy; trying again later", e)
+                    break
+                }
                 Log.w("SideQuest", "Overpass lookup failed for ${row.size} tiles; trying them one at a time", e)
                 row.mapNotNull { k ->
                     runCatching { fetch(listOf(k), userAgent, nowMs) }

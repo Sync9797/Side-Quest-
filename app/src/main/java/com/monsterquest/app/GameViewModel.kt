@@ -139,6 +139,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private var quickAt: Pair<Double, Double>? = null
     /** Some map tiles didn't load: try again after this time. */
     private var placesRetryAt = Long.MAX_VALUE
+    /** Lookups in a row that came back incomplete: each retry waits longer (see [PLACES_RETRY_MIN]). */
+    private var placesMisses = 0
+
+    /** Places are on the map already (saved, or stand-ins): a refresh runs quietly behind them. */
+    val placesShowing: Boolean get() = areaShrines.isNotEmpty()
 
     /** Whether a point lies in a tile without place data (so it gets scattered places). */
     private fun scattered(lat: Double, lon: Double) = World.tileKey(lat, lon) !in venueTiles
@@ -1191,6 +1196,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             loadingPlaces = true
             placesFetchedAt = lat to lon
             viewModelScope.launch {
+              try {
                 val ua = "SideQuest/0.1 (${getApplication<Application>().packageName})"
                 val dir = java.io.File(getApplication<Application>().filesDir, "tiles")
                 // Shrines at once from what the phone has saved (or stand-ins), while the lookup runs.
@@ -1208,11 +1214,24 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 osmVenues = area.venues
                 osmStreets = area.streets
                 osmTiles = area.venueTiles
-                // Some tiles didn't load (a busy area can time out): try again in a couple of minutes.
-                if (!area.complete) placesRetryAt = System.currentTimeMillis() + 2 * 60_000L
+                // Some tiles didn't load (the lookup server is busy, or a busy area timed out):
+                // try again later, waiting longer each time (2, 5, 15, then 30 minutes).
+                if (area.complete) {
+                    placesMisses = 0
+                } else {
+                    placesRetryAt = System.currentTimeMillis() + PLACES_RETRY_MIN[placesMisses.coerceAtMost(PLACES_RETRY_MIN.lastIndex)] * 60_000L
+                    placesMisses++
+                }
                 waterKnown = area.waterKnown
                 waterAt = null
+              } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                android.util.Log.w("SideQuest", "Place lookup failed", e)
+                placesRetryAt = System.currentTimeMillis() + PLACES_RETRY_MIN[placesMisses.coerceAtMost(PLACES_RETRY_MIN.lastIndex)] * 60_000L
+                placesMisses++
+              } finally {
                 loadingPlaces = false
+              }
             }
         }
         refreshWeather(lat, lon, now)
@@ -1817,3 +1836,6 @@ data class BoxReveal(val rarity: com.monsterquest.core.BoxRarity, val rewards: L
 
 /** A finished adventure: its [title], whether it [succeeded], what came back and a short [note]. */
 data class AdventureReveal(val title: String, val succeeded: Boolean, val rewards: List<com.monsterquest.core.Reward>, val note: String?)
+
+/** Minutes to wait before looking up places again after an incomplete lookup. */
+private val PLACES_RETRY_MIN = listOf(2L, 5L, 15L, 30L)
