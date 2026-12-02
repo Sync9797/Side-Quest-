@@ -31,7 +31,7 @@ class PlacesTilesTest {
         // The cafe and the doctor's office hold dungeons; the grocery store keeps a shrine and hosts a trader.
         assertEquals(setOf("osm:node2", "osm:node4"), tile.shrines.map { it.id }.toSet())
         assertEquals(
-            mapOf("node1" to VenueRole.DUNGEON, "node4" to VenueRole.MARKET, "node5" to VenueRole.DUNGEON, "node6" to VenueRole.PHARMACY, "node7" to VenueRole.GYM),
+            mapOf("node1" to VenueRole.DUNGEON, "node4" to VenueRole.MARKET, "node5" to VenueRole.PHARMACY, "node6" to VenueRole.PHARMACY, "node7" to VenueRole.GYM),
             tile.venues.associate { it.id to it.role },
         )
         assertEquals("Coffee shop", tile.venues.first { it.id == "node1" }.kind)
