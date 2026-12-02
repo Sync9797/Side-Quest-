@@ -287,6 +287,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             rewards += u.rewards
         }
         set(s)
+        val cups = taps.count { it.kind == com.monsterquest.app.widget.WidgetActions.Kind.WATER }
+        if (cups > 0) {
+            mirrorWater(cups)
+            refreshWaterNotifications()
+        }
         message = notes.filter { it.isNotBlank() }.joinToString(" ")
         if (rewards.isNotEmpty()) showRewards("From your widget", rewards)
     }
@@ -916,8 +921,24 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val before = com.monsterquest.core.Health.glasses(state, java.time.LocalDate.now().toEpochDay())
         set(com.monsterquest.core.Health.addWater(state, delta, System.currentTimeMillis()))
         val changed = com.monsterquest.core.Health.glasses(state, java.time.LocalDate.now().toEpochDay()) - before
+        if (changed != 0) refreshWaterNotifications()
+        mirrorWater(changed)
+    }
+
+    /** Keeps the water notification (count, window, reminders) in step with the save. */
+    fun refreshWaterNotifications() {
+        runCatching { com.monsterquest.app.reminders.WaterNotifications.refresh(getApplication(), state) }
+    }
+
+    /** Water settings: the panel notification, reminders, how often and the window. */
+    fun updateWater(change: (Settings) -> Settings) {
+        updateSettings(change)
+        refreshWaterNotifications()
+    }
+
+    /** Mirrors [changed] glasses (added, or taken back when negative) in Health Connect. */
+    private fun mirrorWater(changed: Int) {
         if (changed == 0 || waterAllowed != true) return
-        // Mirror the change in Health Connect.
         val app = getApplication<android.app.Application>()
         val ml = com.monsterquest.core.Health.glassMl(state.settings.imperialUnits)
         viewModelScope.launch {

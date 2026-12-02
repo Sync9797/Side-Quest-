@@ -64,6 +64,14 @@ data class Settings(
     val countWorkouts: Boolean = true,
     /** The player's age, for heart-rate zones (null: [Workouts.DEFAULT_AGE]). */
     val age: Int? = null,
+    /** Water: a silent notification that stays in the panel during the window, with + 1 cup (see [WaterReminders]). */
+    val waterPanel: Boolean = false,
+    /** Water: a reminder to drink every [waterEveryMin] minutes during the window. */
+    val waterAlerts: Boolean = false,
+    val waterEveryMin: Int = WaterReminders.DEFAULT_EVERY,
+    /** The window, in minutes after midnight (8:00 AM to 5:00 PM unless changed). */
+    val waterFromMin: Int = WaterReminders.DEFAULT_FROM,
+    val waterUntilMin: Int = WaterReminders.DEFAULT_UNTIL,
     /** The version whose "What's new" the player has seen (null: none yet). */
     val lastSeenVersion: String? = null,
     /** The map turns with the phone, so what's in front of you is up the screen (else north is up). */

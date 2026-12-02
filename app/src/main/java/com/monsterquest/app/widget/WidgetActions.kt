@@ -18,7 +18,7 @@ object WidgetActions {
     private const val PREFS = "widget_actions"
     private const val KEY = "queue"
 
-    enum class Kind(val word: String) { COMPLETE("complete"), CLAIM("claim"), HATCH("hatch") }
+    enum class Kind(val word: String) { COMPLETE("complete"), CLAIM("claim"), HATCH("hatch"), WATER("water") }
 
     data class Action(val kind: Kind, val id: String, val atMs: Long)
 
@@ -52,6 +52,8 @@ object WidgetActions {
         Kind.COMPLETE -> GameEngine.completeTask(state, a.id, a.atMs)
         Kind.CLAIM -> Adventures.claim(state, a.id, a.atMs, rng)
         Kind.HATCH -> Eggs.hatch(state, a.id, rng)
+        // A cup of water from a notification (or a widget).
+        Kind.WATER -> com.monsterquest.core.Update(com.monsterquest.core.Health.addWater(state, 1, a.atMs), "")
     }
 
     /** A read-only preview of the queue applied to [state], for widgets (the queue is left alone). */
@@ -65,6 +67,7 @@ object WidgetActions {
         Kind.COMPLETE -> state.tasks.any { it.id == id && !it.completed }
         Kind.CLAIM -> state.adventures.any { it.adventure.id == id && it.done(nowMs) }
         Kind.HATCH -> state.eggs.any { it.id == id && it.ready }
+        Kind.WATER -> true
     }
 
     fun listen(context: Context, onChange: () -> Unit): android.content.SharedPreferences.OnSharedPreferenceChangeListener {

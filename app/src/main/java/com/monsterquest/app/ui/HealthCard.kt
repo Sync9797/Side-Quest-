@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -346,6 +349,113 @@ private fun WaterSection(vm: GameViewModel, glasses: Int) {
             outlined = true,
         )
         null -> {}
+    }
+    WaterReminderSettings(vm)
+}
+
+/**
+ * Water in your notifications: a silent one that stays in the panel with
+ * + 1 cup, and/or a reminder every so often, both inside a window of hours
+ * you choose (8:00 AM to 5:00 PM to start).
+ */
+@Composable
+private fun WaterReminderSettings(vm: GameViewModel) {
+    val st = vm.state.settings
+    var open by remember { mutableStateOf(false) }
+    val notifLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { vm.refreshWaterNotifications() }
+    fun askNotifications() {
+        if (android.os.Build.VERSION.SDK_INT >= 33) notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+    }
+    val (from, until) = com.monsterquest.core.WaterReminders.window(st)
+    val hours = "${com.monsterquest.core.WaterReminders.clock(from)} to ${com.monsterquest.core.WaterReminders.clock(until)}"
+    val summary = when {
+        st.waterAlerts && st.waterPanel -> "In your panel, and ${com.monsterquest.core.WaterReminders.everyLabel(st.waterEveryMin).lowercase()}"
+        st.waterAlerts -> com.monsterquest.core.WaterReminders.everyLabel(st.waterEveryMin)
+        st.waterPanel -> "In your notification panel"
+        else -> "Off"
+    } + if (st.waterAlerts || st.waterPanel) ", $hours" else ""
+    HorizontalDivider(Modifier.padding(top = 8.dp))
+    Row(
+        Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 8.dp).testTag("water-reminders"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GIcon(GameIcon.DROP, Modifier.size(16.dp), WaterBlue)
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Water reminders", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(summary, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(if (open) "\u25B2" else "\u25BC", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (!open) return
+    WaterSwitch(
+        "Keep it in my notifications",
+        "A silent notification that stays in your panel during these hours, with today's glasses and a + 1 cup button.",
+        st.waterPanel,
+    ) { on ->
+        if (on) askNotifications()
+        vm.updateWater { it.copy(waterPanel = on) }
+    }
+    WaterSwitch(
+        "Remind me to drink",
+        "A gentle notification with a + 1 cup button. None once today's goal is reached.",
+        st.waterAlerts,
+    ) { on ->
+        if (on) askNotifications()
+        vm.updateWater { it.copy(waterAlerts = on) }
+    }
+    if (st.waterAlerts) {
+        Text("How often", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            com.monsterquest.core.WaterReminders.EVERY_OPTIONS.forEach { m ->
+                val on = m == st.waterEveryMin
+                Text(
+                    if (m % 60 == 0) "${m / 60} h" else if (m > 60) "${m / 60} h ${m % 60}" else "$m min",
+                    fontSize = 13.sp,
+                    color = if (on) WaterBlue else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (on) WaterBlue.copy(alpha = 0.18f) else Color.Transparent)
+                        .border(1.dp, if (on) WaterBlue else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
+                        .clickable { vm.updateWater { it.copy(waterEveryMin = m) } }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+            }
+        }
+    }
+    val step = com.monsterquest.core.WaterReminders.STEP_MIN
+    val gap = com.monsterquest.core.WaterReminders.MIN_WINDOW
+    TimeStepper("From", from, from - step >= 0, from + step <= until - gap) { m -> vm.updateWater { it.copy(waterFromMin = m, waterUntilMin = until) } }
+    TimeStepper("Until", until, until - step >= from + gap, until + step <= 24 * 60 - 1) { m -> vm.updateWater { it.copy(waterFromMin = from, waterUntilMin = m.coerceAtMost(24 * 60 - 1)) } }
+}
+
+@Composable
+private fun WaterSwitch(title: String, text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 13.sp)
+            Text(text, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(8.dp))
+        androidx.compose.material3.Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+/** A time of day, moved in half-hour steps with − and +. */
+@Composable
+private fun TimeStepper(label: String, minute: Int, canDown: Boolean, canUp: Boolean, onChange: (Int) -> Unit) {
+    val step = com.monsterquest.core.WaterReminders.STEP_MIN
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        TextButton(onClick = { onChange(minute - step) }, enabled = canDown) { Text("−") }
+        Text(com.monsterquest.core.WaterReminders.clock(minute), fontSize = 13.sp, modifier = Modifier.width(76.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        TextButton(onClick = { onChange(minute + step) }, enabled = canUp) { Text("+") }
     }
 }
 

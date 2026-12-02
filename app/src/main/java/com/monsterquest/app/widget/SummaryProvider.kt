@@ -45,6 +45,7 @@ class SummaryProvider : ContentProvider() {
                 WidgetActions.Kind.COMPLETE -> "That quest is already done."
                 WidgetActions.Kind.CLAIM -> "That adventure isn't back yet."
                 WidgetActions.Kind.HATCH -> "That egg isn't ready yet."
+                WidgetActions.Kind.WATER -> "Can't add water now."
             })
         }
         WidgetActions.enqueue(context, kind, id, now)
@@ -53,6 +54,7 @@ class SummaryProvider : ContentProvider() {
             WidgetActions.Kind.COMPLETE -> state.tasks.find { it.id == id }?.title?.let { "Quest done: $it" }
             WidgetActions.Kind.CLAIM -> "Adventure claimed. Open the game to see your loot."
             WidgetActions.Kind.HATCH -> state.eggs.find { it.id == id }?.species?.name?.let { "Your $it egg is hatching! Open the game to meet it." }
+            WidgetActions.Kind.WATER -> "A cup of water added."
         }
         return result(true, name ?: "Done.")
     }

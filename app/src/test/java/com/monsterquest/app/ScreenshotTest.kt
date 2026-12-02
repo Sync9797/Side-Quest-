@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performSemanticsAction
@@ -1739,6 +1740,17 @@ abstract class ScreenshotBase(private val device: String) {
         rule.onNodeWithTag("reward-reveal").assertDoesNotExist()
     }
 
+    /** Water reminders under the water tracker: the panel notification, every 90 minutes, 8 AM to 5 PM. */
+    @Test fun waterReminders() {
+        val base = sampleState()
+        val v = vm(base.copy(settings = base.settings.copy(healthOpen = true, waterPanel = true, waterAlerts = true)))
+        shot("75_water_reminders") { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) { com.monsterquest.app.ui.HealthCard(v, System.currentTimeMillis()) } }
+        rule.onNodeWithText("every 90 minutes, 8:00 AM to 5:00 PM", substring = true).assertExists()
+        rule.onNodeWithTag("water-reminders").performScrollTo().performClick()
+        capture("75b_water_reminders_open", 300)
+        rule.onNodeWithText("Remind me to drink").assertExists()
+    }
+
     /** A finished line's reward, ready to claim in the Journal. */
     @Test fun journalRewards() {
         val g = com.monsterquest.core.BestiaryRewards.lineGoals.first()
@@ -1801,3 +1813,4 @@ class InnerScreenshots : ScreenshotBase("inner")
 /** Regular phone. */
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
 class PhoneScreenshots : ScreenshotBase("phone")
+

@@ -131,6 +131,7 @@ object ReminderAlarms {
                 val state = repo.load()
                 scheduleAll(context, state.reminders)
                 GameNudgeAlarms.schedule(context, state)
+                WaterNotifications.refresh(context, state)
             }
             ACTION_RING -> {
                 val id = intent.getStringExtra(EXTRA_ID) ?: return

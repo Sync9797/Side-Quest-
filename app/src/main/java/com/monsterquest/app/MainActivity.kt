@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         vm.onAppResumed()
+        vm.refreshWaterNotifications()
         startStepCounting()
         vm.refreshHealthStatus()
         vm.refreshHealthSteps()
@@ -64,6 +65,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         // Reminders for what will be waiting while you're away (adventures back, a visitor leaving, an egg ready).
         com.monsterquest.app.reminders.GameNudgeAlarms.schedule(this, vm.state)
+        vm.refreshWaterNotifications()
         val screenOn = (getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive
         if (vm.state.focus != null && screenOn && !isChangingConfigurations) FocusService.appLeft(this)
         super.onStop()
