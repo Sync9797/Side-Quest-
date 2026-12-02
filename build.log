@@ -1,0 +1,725 @@
+
+The Kotlin Gradle plugin was loaded multiple times in different subprojects, which is not supported and may break the build. 
+This might happen in subprojects that apply the Kotlin plugins with the Gradle 'plugins { ... }' DSL if they specify explicit versions, even if the versions are equal.
+Please add the Kotlin plugin to the common parent project or the root project, then remove the versions in the subprojects.
+If the parent project does not need the plugin, add 'apply false' to the plugin line.
+See: https://docs.gradle.org/current/userguide/plugins.html#sec:subprojects_plugins_dsl
+The Kotlin plugin was loaded in the following projects: ':app', ':core'
+> Task :core:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:compileKotlin UP-TO-DATE
+> Task :core:compileJava NO-SOURCE
+> Task :core:processResources NO-SOURCE
+> Task :core:classes UP-TO-DATE
+> Task :core:jar UP-TO-DATE
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:checkDebugAarMetadata
+> Task :app:generateDebugResValues
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:parseDebugLocalResources
+> Task :app:mergeDebugResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileDebug
+> Task :app:javaPreCompileDebugUnitTest
+> Task :app:processDebugManifestForPackage
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:processDebugResources
+> Task :app:packageDebugUnitTestForUnitTest
+> Task :app:generateDebugUnitTestConfig
+
+> Task :app:compileDebugKotlin
+w: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/Adaptive.kt:107:27 Condition is always 'true'.
+w: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/Adaptive.kt:114:30 Condition is always 'true'.
+w: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/Backdrop.kt:164:38 'fun quadraticBezierTo(x1: Float, y1: Float, x2: Float, y2: Float): Unit' is deprecated. Use quadraticTo() for consistency with cubicTo().
+w: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/BattleFx.kt:147:34 Condition is always 'true'.
+w: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/BattleFx.kt:148:27 Condition is always 'true'.
+w: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/EvolutionUi.kt:226:25 'fun quadraticBezierTo(x1: Float, y1: Float, x2: Float, y2: Float): Unit' is deprecated. Use quadraticTo() for consistency with cubicTo().
+w: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/EvolutionUi.kt:227:25 'fun quadraticBezierTo(x1: Float, y1: Float, x2: Float, y2: Float): Unit' is deprecated. Use quadraticTo() for consistency with cubicTo().
+w: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/EvolutionUi.kt:228:25 'fun quadraticBezierTo(x1: Float, y1: Float, x2: Float, y2: Float): Unit' is deprecated. Use quadraticTo() for consistency with cubicTo().
+w: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/EvolutionUi.kt:229:25 'fun quadraticBezierTo(x1: Float, y1: Float, x2: Float, y2: Float): Unit' is deprecated. Use quadraticTo() for consistency with cubicTo().
+w: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/GameMap.kt:391:21 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
+w: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/MapScreen.kt:643:26 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/art/ArtPainter.kt:90:51 'fun computeBounds(p0: RectF, p1: Boolean): Unit' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/art/ArtPainter.kt:139:75 'fun computeBounds(p0: RectF, p1: Boolean): Unit' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/art/CharacterArt.kt:1328:67 'fun computeBounds(p0: RectF, p1: Boolean): Unit' is deprecated. Deprecated in Java.
+
+> Task :app:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:processDebugJavaRes
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:compileDebugUnitTestKotlin
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+
+> Task :app:testDebugUnitTest
+
+CoverScreenshots > mapTiltsAndProjects STARTED
+
+CoverScreenshots > levelUps STARTED
+
+CoverScreenshots > heroSkills STARTED
+
+CoverScreenshots > chestReveal STARTED
+
+CoverScreenshots > heroLooks STARTED
+
+CoverScreenshots > heroMagic STARTED
+
+CoverScreenshots > starter STARTED
+
+CoverScreenshots > drivingWarning STARTED
+
+CoverScreenshots > questList STARTED
+
+CoverScreenshots > potionPreview STARTED
+
+CoverScreenshots > batterySaver STARTED
+
+CoverScreenshots > battleFx STARTED
+
+CoverScreenshots > whoStarts STARTED
+
+CoverScreenshots > heldWeapons STARTED
+
+CoverScreenshots > journal STARTED
+
+CoverScreenshots > battle STARTED
+
+CoverScreenshots > starterGift STARTED
+
+CoverScreenshots > itemAnimations STARTED
+
+CoverScreenshots > foldUnfold STARTED
+
+CoverScreenshots > tutorialDungeon STARTED
+
+CoverScreenshots > health STARTED
+
+CoverScreenshots > outfits STARTED
+
+CoverScreenshots > farwisp STARTED
+
+CoverScreenshots > focusFolds STARTED
+
+CoverScreenshots > dashboard STARTED
+
+CoverScreenshots > battlePotionPreview STARTED
+
+CoverScreenshots > lookForOldSaveAndMirror STARTED
+
+CoverScreenshots > quests STARTED
+
+CoverScreenshots > packBattle STARTED
+
+CoverScreenshots > placeDetails STARTED
+
+CoverScreenshots > mythicFinalEvolution STARTED
+
+CoverScreenshots > weeklyChampion STARTED
+
+CoverScreenshots > centurion STARTED
+
+CoverScreenshots > heroMenu STARTED
+
+CoverScreenshots > spellCombos STARTED
+
+CoverScreenshots > workoutSettings STARTED
+
+CoverScreenshots > mythScale STARTED
+
+CoverScreenshots > adventureReady STARTED
+
+CoverScreenshots > shopSell STARTED
+
+CoverScreenshots > bagGear STARTED
+
+CoverScreenshots > monsters STARTED
+
+CoverScreenshots > bindingSeal STARTED
+
+CoverScreenshots > bindingBurst STARTED
+
+CoverScreenshots > bindingTrace STARTED
+
+CoverScreenshots > dungeonDark STARTED
+
+CoverScreenshots > dungeonRoom STARTED
+
+CoverScreenshots > dungeonTrap STARTED
+
+CoverScreenshots > adventures STARTED
+
+CoverScreenshots > comboIcons STARTED
+
+CoverScreenshots > bag STARTED
+
+CoverScreenshots > map STARTED
+
+CoverScreenshots > help STARTED
+
+CoverScreenshots > hero STARTED
+
+CoverScreenshots > focus STARTED
+
+CoverScreenshots > store STARTED
+
+CoverScreenshots > firstStar STARTED
+
+CoverScreenshots > lightMonsters STARTED
+
+CoverScreenshots > battleNotCaughtMark STARTED
+
+CoverScreenshots > exoticOutfits STARTED
+
+CoverScreenshots > waterReminders STARTED
+
+CoverScreenshots > secretAmbush STARTED
+
+CoverScreenshots > saveBackup STARTED
+
+CoverScreenshots > thugAmbush STARTED
+
+CoverScreenshots > battleTabletop STARTED
+
+CoverScreenshots > lightHero STARTED
+
+CoverScreenshots > candyEvolution STARTED
+
+CoverScreenshots > mapDark STARTED
+
+CoverScreenshots > mapFood STARTED
+
+CoverScreenshots > denCatch STARTED
+
+CoverScreenshots > newMonsters STARTED
+
+CoverScreenshots > scholarsTome STARTED
+
+CoverScreenshots > batchRelease STARTED
+
+CoverScreenshots > moveTutor STARTED
+
+CoverScreenshots > reminders STARTED
+
+CoverScreenshots > lookSetup STARTED
+
+CoverScreenshots > thugLooks STARTED
+
+CoverScreenshots > helpSearch STARTED
+
+CoverScreenshots > mythicEvolution STARTED
+
+CoverScreenshots > lightBattle STARTED
+
+CoverScreenshots > starters STARTED
+
+CoverScreenshots > mapWeather STARTED
+
+CoverScreenshots > lootPopup STARTED
+
+CoverScreenshots > stepWeek STARTED
+
+CoverScreenshots > settings STARTED
+
+CoverScreenshots > gearSets STARTED
+
+CoverScreenshots > reorderMoves STARTED
+
+CoverScreenshots > furcloak STARTED
+
+CoverScreenshots > eggsReady STARTED
+
+CoverScreenshots > morningRecap STARTED
+
+CoverScreenshots > mythicLine STARTED
+
+CoverScreenshots > journalRewards STARTED
+
+CoverScreenshots > adventureReveal STARTED
+
+CoverScreenshots > moveDetails STARTED
+
+CoverScreenshots > bootSplash STARTED
+
+CoverScreenshots > battleCaughtMark STARTED
+
+CoverScreenshots > lightQuests STARTED
+
+CoverScreenshots > bestiary STARTED
+
+CoverScreenshots > evolutionsA STARTED
+
+CoverScreenshots > evolutionsB STARTED
+
+CoverScreenshots > whatsNew STARTED
+
+CoverScreenshots > lightSettings STARTED
+
+CoverScreenshots > exoticChests STARTED
+
+CoverScreenshots > journalMystery STARTED
+
+CoverScreenshots > battleSwap STARTED
+
+InnerScreenshots > mapTiltsAndProjects STARTED
+
+InnerScreenshots > levelUps STARTED
+
+InnerScreenshots > heroSkills STARTED
+
+InnerScreenshots > chestReveal STARTED
+
+InnerScreenshots > heroLooks STARTED
+
+InnerScreenshots > heroMagic STARTED
+
+InnerScreenshots > starter STARTED
+
+InnerScreenshots > drivingWarning STARTED
+
+InnerScreenshots > questList STARTED
+
+InnerScreenshots > potionPreview STARTED
+
+InnerScreenshots > batterySaver STARTED
+
+InnerScreenshots > battleFx STARTED
+
+InnerScreenshots > whoStarts STARTED
+
+InnerScreenshots > heldWeapons STARTED
+
+InnerScreenshots > journal STARTED
+
+InnerScreenshots > battle STARTED
+
+InnerScreenshots > starterGift STARTED
+
+InnerScreenshots > itemAnimations STARTED
+
+InnerScreenshots > foldUnfold STARTED
+
+InnerScreenshots > tutorialDungeon STARTED
+
+InnerScreenshots > health STARTED
+
+InnerScreenshots > outfits STARTED
+
+InnerScreenshots > farwisp STARTED
+
+InnerScreenshots > focusFolds STARTED
+
+InnerScreenshots > dashboard STARTED
+
+InnerScreenshots > battlePotionPreview STARTED
+
+InnerScreenshots > lookForOldSaveAndMirror STARTED
+
+InnerScreenshots > quests STARTED
+
+InnerScreenshots > packBattle STARTED
+
+InnerScreenshots > placeDetails STARTED
+
+InnerScreenshots > mythicFinalEvolution STARTED
+
+InnerScreenshots > weeklyChampion STARTED
+
+InnerScreenshots > centurion STARTED
+
+InnerScreenshots > heroMenu STARTED
+
+InnerScreenshots > spellCombos STARTED
+
+InnerScreenshots > workoutSettings STARTED
+
+InnerScreenshots > mythScale STARTED
+
+InnerScreenshots > adventureReady STARTED
+
+InnerScreenshots > shopSell STARTED
+
+InnerScreenshots > bagGear STARTED
+
+InnerScreenshots > monsters STARTED
+
+InnerScreenshots > bindingSeal STARTED
+
+InnerScreenshots > bindingBurst STARTED
+
+InnerScreenshots > bindingTrace STARTED
+
+InnerScreenshots > dungeonDark STARTED
+
+InnerScreenshots > dungeonRoom STARTED
+
+InnerScreenshots > dungeonTrap STARTED
+
+InnerScreenshots > adventures STARTED
+
+InnerScreenshots > comboIcons STARTED
+
+InnerScreenshots > bag STARTED
+
+InnerScreenshots > map STARTED
+
+InnerScreenshots > help STARTED
+
+InnerScreenshots > hero STARTED
+
+InnerScreenshots > focus STARTED
+
+InnerScreenshots > store STARTED
+
+InnerScreenshots > firstStar STARTED
+
+InnerScreenshots > lightMonsters STARTED
+
+InnerScreenshots > battleNotCaughtMark STARTED
+
+InnerScreenshots > exoticOutfits STARTED
+
+InnerScreenshots > waterReminders STARTED
+
+InnerScreenshots > secretAmbush STARTED
+
+InnerScreenshots > saveBackup STARTED
+
+InnerScreenshots > thugAmbush STARTED
+
+InnerScreenshots > battleTabletop STARTED
+
+InnerScreenshots > lightHero STARTED
+
+InnerScreenshots > candyEvolution STARTED
+
+InnerScreenshots > mapDark STARTED
+
+InnerScreenshots > mapFood STARTED
+
+InnerScreenshots > denCatch STARTED
+
+InnerScreenshots > newMonsters STARTED
+
+InnerScreenshots > scholarsTome STARTED
+
+InnerScreenshots > batchRelease STARTED
+
+InnerScreenshots > moveTutor STARTED
+
+InnerScreenshots > reminders STARTED
+
+InnerScreenshots > lookSetup STARTED
+
+InnerScreenshots > thugLooks STARTED
+
+InnerScreenshots > helpSearch STARTED
+
+InnerScreenshots > mythicEvolution STARTED
+
+InnerScreenshots > lightBattle STARTED
+
+InnerScreenshots > starters STARTED
+
+InnerScreenshots > mapWeather STARTED
+
+InnerScreenshots > lootPopup STARTED
+
+InnerScreenshots > stepWeek STARTED
+
+InnerScreenshots > settings STARTED
+
+InnerScreenshots > gearSets STARTED
+
+InnerScreenshots > reorderMoves STARTED
+
+InnerScreenshots > furcloak STARTED
+
+InnerScreenshots > eggsReady STARTED
+
+InnerScreenshots > morningRecap STARTED
+
+InnerScreenshots > mythicLine STARTED
+
+InnerScreenshots > journalRewards STARTED
+
+InnerScreenshots > adventureReveal STARTED
+
+InnerScreenshots > moveDetails STARTED
+
+InnerScreenshots > bootSplash STARTED
+
+InnerScreenshots > battleCaughtMark STARTED
+
+InnerScreenshots > lightQuests STARTED
+
+InnerScreenshots > bestiary STARTED
+
+InnerScreenshots > evolutionsA STARTED
+
+InnerScreenshots > evolutionsB STARTED
+
+InnerScreenshots > whatsNew STARTED
+
+InnerScreenshots > lightSettings STARTED
+
+InnerScreenshots > exoticChests STARTED
+
+InnerScreenshots > journalMystery STARTED
+
+InnerScreenshots > battleSwap STARTED
+
+MonsterGalleryTest > renderEverySpecies STARTED
+
+PhoneScreenshots > mapTiltsAndProjects STARTED
+
+PhoneScreenshots > levelUps STARTED
+
+PhoneScreenshots > heroSkills STARTED
+
+PhoneScreenshots > chestReveal STARTED
+
+PhoneScreenshots > heroLooks STARTED
+
+PhoneScreenshots > heroMagic STARTED
+
+PhoneScreenshots > starter STARTED
+
+PhoneScreenshots > drivingWarning STARTED
+
+PhoneScreenshots > questList STARTED
+
+PhoneScreenshots > potionPreview STARTED
+
+PhoneScreenshots > batterySaver STARTED
+
+PhoneScreenshots > battleFx STARTED
+
+PhoneScreenshots > whoStarts STARTED
+
+PhoneScreenshots > heldWeapons STARTED
+
+PhoneScreenshots > journal STARTED
+
+PhoneScreenshots > battle STARTED
+
+PhoneScreenshots > starterGift STARTED
+
+PhoneScreenshots > itemAnimations STARTED
+
+PhoneScreenshots > foldUnfold STARTED
+
+PhoneScreenshots > tutorialDungeon STARTED
+
+PhoneScreenshots > health STARTED
+
+PhoneScreenshots > outfits STARTED
+
+PhoneScreenshots > farwisp STARTED
+
+PhoneScreenshots > focusFolds STARTED
+
+PhoneScreenshots > dashboard STARTED
+
+PhoneScreenshots > battlePotionPreview STARTED
+
+PhoneScreenshots > lookForOldSaveAndMirror STARTED
+
+PhoneScreenshots > quests STARTED
+
+PhoneScreenshots > packBattle STARTED
+
+PhoneScreenshots > placeDetails STARTED
+
+PhoneScreenshots > mythicFinalEvolution STARTED
+
+PhoneScreenshots > weeklyChampion STARTED
+
+PhoneScreenshots > centurion STARTED
+
+PhoneScreenshots > heroMenu STARTED
+
+PhoneScreenshots > spellCombos STARTED
+
+PhoneScreenshots > workoutSettings STARTED
+
+PhoneScreenshots > mythScale STARTED
+
+PhoneScreenshots > adventureReady STARTED
+
+PhoneScreenshots > shopSell STARTED
+
+PhoneScreenshots > bagGear STARTED
+
+PhoneScreenshots > monsters STARTED
+
+PhoneScreenshots > bindingSeal STARTED
+
+PhoneScreenshots > bindingBurst STARTED
+
+PhoneScreenshots > bindingTrace STARTED
+
+PhoneScreenshots > dungeonDark STARTED
+
+PhoneScreenshots > dungeonRoom STARTED
+
+PhoneScreenshots > dungeonTrap STARTED
+
+PhoneScreenshots > adventures STARTED
+
+PhoneScreenshots > comboIcons STARTED
+
+PhoneScreenshots > bag STARTED
+
+PhoneScreenshots > map STARTED
+
+PhoneScreenshots > help STARTED
+
+PhoneScreenshots > hero STARTED
+
+PhoneScreenshots > focus STARTED
+
+PhoneScreenshots > store STARTED
+
+PhoneScreenshots > firstStar STARTED
+
+PhoneScreenshots > lightMonsters STARTED
+
+PhoneScreenshots > battleNotCaughtMark STARTED
+
+PhoneScreenshots > exoticOutfits STARTED
+
+PhoneScreenshots > waterReminders STARTED
+
+PhoneScreenshots > secretAmbush STARTED
+
+PhoneScreenshots > saveBackup STARTED
+
+PhoneScreenshots > thugAmbush STARTED
+
+PhoneScreenshots > battleTabletop STARTED
+
+PhoneScreenshots > lightHero STARTED
+
+PhoneScreenshots > candyEvolution STARTED
+
+PhoneScreenshots > mapDark STARTED
+
+PhoneScreenshots > mapFood STARTED
+
+PhoneScreenshots > denCatch STARTED
+
+PhoneScreenshots > newMonsters STARTED
+
+PhoneScreenshots > scholarsTome STARTED
+
+PhoneScreenshots > batchRelease STARTED
+
+PhoneScreenshots > moveTutor STARTED
+
+PhoneScreenshots > reminders STARTED
+
+PhoneScreenshots > lookSetup STARTED
+
+PhoneScreenshots > thugLooks STARTED
+
+PhoneScreenshots > helpSearch STARTED
+
+PhoneScreenshots > mythicEvolution STARTED
+
+PhoneScreenshots > lightBattle STARTED
+
+PhoneScreenshots > starters STARTED
+
+PhoneScreenshots > mapWeather STARTED
+
+PhoneScreenshots > lootPopup STARTED
+
+PhoneScreenshots > stepWeek STARTED
+
+PhoneScreenshots > settings STARTED
+
+PhoneScreenshots > gearSets STARTED
+
+PhoneScreenshots > reorderMoves STARTED
+
+PhoneScreenshots > furcloak STARTED
+
+PhoneScreenshots > eggsReady STARTED
+
+PhoneScreenshots > morningRecap STARTED
+
+PhoneScreenshots > mythicLine STARTED
+
+PhoneScreenshots > journalRewards STARTED
+
+PhoneScreenshots > adventureReveal STARTED
+
+PhoneScreenshots > moveDetails STARTED
+
+PhoneScreenshots > bootSplash STARTED
+
+PhoneScreenshots > battleCaughtMark STARTED
+
+PhoneScreenshots > lightQuests STARTED
+
+PhoneScreenshots > bestiary STARTED
+
+PhoneScreenshots > evolutionsA STARTED
+
+PhoneScreenshots > evolutionsB STARTED
+
+PhoneScreenshots > whatsNew STARTED
+
+PhoneScreenshots > lightSettings STARTED
+
+PhoneScreenshots > exoticChests STARTED
+
+PhoneScreenshots > journalMystery STARTED
+
+PhoneScreenshots > battleSwap STARTED
+
+PlacesTilesTest > placesAndWaterLandInTheirTile STARTED
+
+PlacesTilesTest > placesAndWaterLandInTheirTile FAILED
+    java.lang.AssertionError: expected:<{node1=DUNGEON, node4=MARKET, node5=DUNGEON, node6=PHARMACY, node7=GYM}> but was:<{node1=DUNGEON, node4=MARKET, node5=PHARMACY, node6=PHARMACY, node7=GYM}>
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.failNotEquals(Assert.java:835)
+        at org.junit.Assert.assertEquals(Assert.java:120)
+        at org.junit.Assert.assertEquals(Assert.java:146)
+        at com.monsterquest.app.PlacesTilesTest.placesAndWaterLandInTheirTile(PlacesTilesTest.kt:33)
+
+WidgetSizeTest > dateCardOnlyWhenItFitsOtherwiseTheList STARTED
+
+WidgetSummaryTest > summary STARTED
+
+WidgetSummaryTest > questsTorchesAndActions STARTED
+
+WidgetSummaryTest > questsFollowTheQuestsScreen STARTED
+
+318 tests completed, 1 failed
+
+> Task :app:testDebugUnitTest FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/render-1796218476598.json
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:testDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/Side-Quest-/Side-Quest-/app/build/reports/tests/testDebugUnitTest/index.html
+
+* Try:
+> Run with --scan to get full insights.
+
+BUILD FAILED in 1m 51s
+28 actionable tasks: 26 executed, 2 up-to-date
