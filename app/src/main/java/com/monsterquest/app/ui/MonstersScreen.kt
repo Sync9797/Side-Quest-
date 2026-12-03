@@ -614,6 +614,7 @@ private fun MonsterDetail(vm: GameViewModel, m: Monster, onBack: (() -> Unit)?) 
     val other = s.monsters.find { it.uid == compareUid && it.uid != m.uid }
     var editingSlot by remember(m.uid) { mutableStateOf<Int?>(null) }
     var rerolling by remember(m.uid) { mutableStateOf(false) }
+    var reskilling by remember(m.uid) { mutableStateOf(false) }
     var breeding by remember(m.uid) { mutableStateOf(false) }
     // How the move picker lists moves (kept while the screen is open).
     var moveSort by rememberSaveable { mutableStateOf(MoveSort.ROLE) }
@@ -1031,6 +1032,11 @@ private fun MonsterDetail(vm: GameViewModel, m: Monster, onBack: (() -> Unit)?) 
         if (crystals > 0) {
             SmallButton("New personality (Mood Crystal x$crystals)", { rerolling = true }, Modifier.fillMaxWidth().padding(top = 6.dp), outlined = true)
         }
+        // An Instinct Stone (from map traders) swaps its skill for another of its line's.
+        val stones = s.count(Item.INSTINCT_STONE)
+        if (stones > 0 && GameEngine.skillChoices(m).isNotEmpty()) {
+            SmallButton("Change skill (Instinct Stone x$stones)", { reskilling = true }, Modifier.fillMaxWidth().padding(top = 6.dp), outlined = true)
+        }
         Spacer(Modifier.height(24.dp))
     }
 
@@ -1148,6 +1154,30 @@ private fun MonsterDetail(vm: GameViewModel, m: Monster, onBack: (() -> Unit)?) 
                 }
             },
             confirmButton = { TextButton(onClick = { breeding = false }) { Text("Close") } },
+        )
+    }
+    if (reskilling) {
+        val now = m.skill ?: com.monsterquest.core.MonsterTraits.of(m.species)
+        val rank = (m.trait?.second ?: 0).coerceAtLeast(1)
+        AlertDialog(
+            onDismissRequest = { reskilling = false },
+            title = { Text("Use an Instinct Stone?") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        "${m.displayName} has ${now.label}. Pick the skill it gets instead; its rank carries over. It uses up the stone.",
+                        fontSize = 13.sp,
+                    )
+                    GameEngine.skillChoices(m).forEach { t ->
+                        GameCard(Modifier.padding(top = 6.dp).fillMaxWidth().clickable { vm.changeSkill(m.uid, t); reskilling = false }) {
+                            Text(t.label, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text(t.describe(rank, hero = false) + ".", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { reskilling = false }) { Text("Keep") } },
         )
     }
     if (rerolling) {

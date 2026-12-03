@@ -1087,6 +1087,27 @@ object GameEngine {
         )
     }
 
+    /** The skills an Instinct Stone could give [m]: the rest of its line's pool. */
+    fun skillChoices(m: Monster): List<Trait> {
+        val now = m.skill ?: MonsterTraits.of(m.species)
+        return MonsterTraits.pool(m.species).sortedByDescending { it.second }.map { it.first }.filter { it != now }.distinct()
+    }
+
+    /** An Instinct Stone: [uid]'s skill becomes [to], one its line can have. Its rank (from its level) carries over. */
+    fun changeSkill(state: GameState, uid: String, to: Trait): Update {
+        if (state.count(Item.INSTINCT_STONE) <= 0) return Update(state, "No Instinct Stones. Look for one at the traders on the map.")
+        val m = state.monsters.find { it.uid == uid } ?: return Update(state, "Monster not found.")
+        if (to !in skillChoices(m)) return Update(state, "${m.displayName} can't have ${to.label}.")
+        val was = m.skill ?: MonsterTraits.of(m.species)
+        return Update(
+            state.copy(
+                monsters = state.monsters.map { if (it.uid == uid) it.copy(skill = to) else it },
+                inventory = removeItems(state.inventory, mapOf(Item.INSTINCT_STONE to 1)),
+            ),
+            "The Instinct Stone hums... ${m.displayName} now has ${to.label} (was ${was.label}).",
+        )
+    }
+
     fun feedTreat(state: GameState, uid: String): Update {
         if (state.count(Item.TREAT) <= 0) return Update(state, "No treats. Buy some in the shop.")
         val m = state.monsters.find { it.uid == uid } ?: return Update(state, "Monster not found.")

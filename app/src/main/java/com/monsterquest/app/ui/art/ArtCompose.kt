@@ -248,6 +248,7 @@ fun Item.icon(): GameIcon = when (this) {
     Item.DRAGON_FEAST, Item.DRAGON_FEAST_FINE, Item.DRAGON_FEAST_GOURMET -> GameIcon.FLAME
     Item.FARWISP -> GameIcon.ORB
     Item.RENEWAL_SCROLL -> GameIcon.QUESTS
+    Item.INSTINCT_STONE -> GameIcon.STAR
 }
 
 fun Item.color(): Color = when (this) {
@@ -280,6 +281,7 @@ fun Item.color(): Color = when (this) {
     Item.DRAGON_FEAST, Item.DRAGON_FEAST_FINE, Item.DRAGON_FEAST_GOURMET -> Color(0xFFF26B4A)
     Item.FARWISP -> Color(0xFF6FC7B8)
     Item.RENEWAL_SCROLL -> Color(0xFFEBC678)
+    Item.INSTINCT_STONE -> Color(0xFF7FB6F2)
 }
 
 fun com.monsterquest.core.WeaponType.icon(): GameIcon = when (this) {

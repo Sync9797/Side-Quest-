@@ -597,7 +597,7 @@ fun newId(rng: Random = Random.Default): String =
 const val MASTER_ORB_SELL_PRICE = 200
 
 @Serializable
-enum class ItemKind { HEAL_HP, HEAL_MP, REVIVE, CAPTURE, TREAT, RESTORE, LURE, BAIT, PERSONALITY, FOOD, INCUBATOR, REMOTE, RESPEC }
+enum class ItemKind { HEAL_HP, HEAL_MP, REVIVE, CAPTURE, TREAT, RESTORE, LURE, BAIT, PERSONALITY, FOOD, INCUBATOR, REMOTE, RESPEC, SKILL }
 
 @Serializable
 enum class Item(
@@ -638,6 +638,11 @@ enum class Item(
     RENEWAL_SCROLL(
         "Scroll of Renewal", ItemKind.RESPEC, 1.0, 500,
         "Sets every attribute back to its start and hands back all the points you placed, to spend again. Use it from Attributes on the Hero tab.",
+    ),
+    /** Rare and never in the Store: only some map traders carry one, at a high price (see [Wanderers]). */
+    INSTINCT_STONE(
+        "Instinct Stone", ItemKind.SKILL, 1.0, 0,
+        "Wakes a different instinct in a monster: swap its skill for another its line can have, your choice. Never in the Store; now and then a trader on the map carries one, for a price.",
     ),
     /** Rare and never sold: only from loot boxes (see [Farwisp]). */
     FARWISP(

@@ -281,7 +281,7 @@ private val topics = listOf(
             ),
             section(
                 "Skills, genders and the Journal",
-                "Monsters gain a skill at level 30, rolled from a few that suit their kind. Every monster is male or female except legendaries and mythics.",
+                "Monsters gain a skill at level 30, rolled from a few that suit their kind. An Instinct Stone swaps it for another its line can have, your choice (Change skill on its page); stones are never in the Store, but now and then a trader on the map carries one, for ${com.monsterquest.core.Wanderers.STONE_PRICE} gold. Every monster is male or female except legendaries and mythics.",
                 "The Journal records every monster you've seen and caught, with lore, max stats and a star rating for its line. Pin a line to your Wanted list there.",
             ),
         ),

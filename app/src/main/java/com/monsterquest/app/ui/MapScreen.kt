@@ -1212,6 +1212,7 @@ private fun TraderDialog(vm: GameViewModel, trader: com.monsterquest.core.Trader
                         Column(Modifier.weight(1f)) {
                             Text(o.label, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                             val sub = when {
+                                o.item != null && o.item!!.price <= 0 -> "Rare: never in the Store. Changes a monster's skill"
                                 o.item != null -> "${o.discountPct}% off (shop: ${o.item!!.price * o.qty})"
                                 o.gear != null -> "Lv ${o.gear!!.level} ${o.gear!!.type.label}"
                                 o.armor != null -> "Lv ${o.armor!!.level} armor"

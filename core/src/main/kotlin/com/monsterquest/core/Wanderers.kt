@@ -66,6 +66,9 @@ object Wanderers {
     const val NOMAD_SWAPS = 2
     /** Gear sells for this many times what the shop would pay for it. */
     const val GEAR_MARKUP = 3
+    /** How often a trader carries an Instinct Stone, and what it costs. */
+    const val STONE_CHANCE = 0.15
+    const val STONE_PRICE = 2500
     const val NOMAD_GOLD_PER_LEVEL = 40
     /** Perfect stats in the egg a nomad gives. */
     const val NOMAD_EGG_PERFECT = 3
@@ -126,6 +129,8 @@ object Wanderers {
                 val qty = 1 + r.nextInt(3)
                 offers += TraderOffer(offers.size, item = item, qty = qty, price = item.price * qty * (100 - off) / 100, discountPct = off)
             }
+            // Now and then, a rare find you can't buy in any shop.
+            if (r.nextDouble() < STONE_CHANCE) offers += TraderOffer(offers.size, item = Item.INSTINCT_STONE, price = STONE_PRICE)
             return Trader(id, name ?: traderNames.random(r), lat, lon, offers.filter { "$id:${it.index}" !in state.traderBought })
         }
     }
