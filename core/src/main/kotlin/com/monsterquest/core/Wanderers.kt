@@ -127,7 +127,7 @@ object Wanderers {
             stockable(level).shuffled(r).take(3).forEach { item ->
                 val off = 20 + r.nextInt(4) * 5 // 20-35% off
                 val qty = 1 + r.nextInt(3)
-                offers += TraderOffer(offers.size, item = item, qty = qty, price = item.price * qty * (100 - off) / 100, discountPct = off)
+                offers += TraderOffer(offers.size, item = item, qty = qty, price = Prices.basePrice(state, item) * qty * (100 - off) / 100, discountPct = off)
             }
             // Now and then, a rare find you can't buy in any shop.
             if (r.nextDouble() < STONE_CHANCE) offers += TraderOffer(offers.size, item = Item.INSTINCT_STONE, price = STONE_PRICE)

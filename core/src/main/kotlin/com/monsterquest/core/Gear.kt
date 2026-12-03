@@ -227,7 +227,7 @@ fun gearSellPrice(rarity: GearRarity, level: Int): Int = listOf(15, 50, 140, 350
 
 /** Gold to smelt a weapon, and the parts of its type it gives back (by rarity). */
 const val SMELT_COST = 50
-val GearRarity.smeltParts: Int get() = ordinal + 1
+val GearRarity.smeltParts: Int get() = listOf(2, 3, 5, 7)[ordinal]
 
 /** Where a piece of armor is worn. The hero wears one piece in each slot. */
 @Serializable
@@ -361,6 +361,13 @@ data class Armor(
 
 /** Five scrap pieces of one kind forge a new piece of that kind (weapons and armor alike). */
 const val PARTS_TO_FORGE = 5
+
+/**
+ * Gold to forge a weapon or a piece of armor at [heroLevel]: a little more
+ * than forged gear sells for on average, so forging is for gear you want,
+ * not a way to print gold.
+ */
+fun forgeCost(heroLevel: Int): Int = 60 + 6 * heroLevel.coerceAtLeast(1)
 
 object Armory {
     /**

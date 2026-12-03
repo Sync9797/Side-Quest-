@@ -188,6 +188,7 @@ fun BagScreen(vm: GameViewModel) {
                 }
             }
         }
+        val forgeGold = com.monsterquest.core.forgeCost(s.hero.level)
         val partsTotal = WeaponType.entries.sumOf { s.parts[it] ?: 0 }
         val partsReady = WeaponType.entries.count { (s.parts[it] ?: 0) >= PARTS_TO_FORGE }
         BagFold("Weapon parts", GameIcon.PARTS, SilverColor, "$partsTotal" + if (partsReady > 0) " • $partsReady ready to forge" else "", startOpen = partsReady > 0) {
@@ -197,7 +198,7 @@ fun BagScreen(vm: GameViewModel) {
                 GIcon(type.icon(), Modifier.size(20.dp), SilverColor)
                 Spacer(Modifier.width(8.dp))
                 Text("${type.label} parts $n/${PARTS_TO_FORGE}", modifier = Modifier.weight(1f))
-                SmallButton("Forge", { vm.forge(type) }, enabled = n >= PARTS_TO_FORGE && !s.bagFull, outlined = true)
+                SmallButton("Forge ${forgeGold}g", { vm.forge(type) }, enabled = n >= PARTS_TO_FORGE && !s.bagFull && s.gold >= forgeGold, outlined = true)
             }
         }
         }
@@ -211,7 +212,7 @@ fun BagScreen(vm: GameViewModel) {
                 GIcon(type.icon(), Modifier.size(20.dp), SilverColor)
                 Spacer(Modifier.width(8.dp))
                 Text("${type.label} scrap $n/${PARTS_TO_FORGE}", modifier = Modifier.weight(1f))
-                SmallButton("Forge", { vm.forgeArmor(type) }, enabled = n >= PARTS_TO_FORGE && !s.bagFull, outlined = true)
+                SmallButton("Forge ${forgeGold}g", { vm.forgeArmor(type) }, enabled = n >= PARTS_TO_FORGE && !s.bagFull && s.gold >= forgeGold, outlined = true)
             }
         }
         }
@@ -340,6 +341,14 @@ private fun SellSection(vm: GameViewModel) {
     if (owned.isEmpty() && s.gear.isEmpty() && s.armor.isEmpty()) {
         Text("Nothing to sell.", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    val sold = GameEngine.gearSalesToday(s, System.currentTimeMillis())
+    if (sold > 0 && (s.gear.isNotEmpty() || s.armor.isNotEmpty())) {
+        Text(
+            "$sold piece${if (sold == 1) "" else "s"} of gear sold today: gear pays ${Math.round(100 * maxOf(GameEngine.SALE_FLOOR, 1 - GameEngine.SALE_STEP * sold))}% until tomorrow. Smelting it for parts loses nothing.",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
     owned.forEach { item ->
         SellRow(item.icon(), item.color(), "${item.label} x${s.count(item)}", null) {
             SmallButton("Sell ${item.sellPrice}", { vm.sell(item) }, outlined = true)
@@ -349,14 +358,14 @@ private fun SellSection(vm: GameViewModel) {
         SellRow(w.type.icon(), w.rarity.color(), "${w.rarity.label} ${w.name}", "Lv ${w.level} ${w.type.label}") {
             SmallButton("Smelt +${w.rarity.smeltParts}", { vm.smelt(w.id) }, enabled = s.gold >= SMELT_COST, outlined = true)
             Spacer(Modifier.width(6.dp))
-            SmallButton("Sell ${w.sellPrice}", { vm.sellWeapon(w.id) }, outlined = true)
+            SmallButton("Sell ${GameEngine.salePrice(s, w.sellPrice)}", { vm.sellWeapon(w.id) }, outlined = true)
         }
     }
     s.armor.sortedWith(compareByDescending<Armor> { it.rarity }.thenByDescending { it.level }).forEach { a ->
         SellRow(a.type.icon(), a.rarity.color(), "${a.rarity.label} ${a.name}", "Lv ${a.level} ${a.type.label}") {
             SmallButton("Smelt +${a.rarity.smeltParts}", { vm.smeltArmor(a.id) }, enabled = s.gold >= SMELT_COST, outlined = true)
             Spacer(Modifier.width(6.dp))
-            SmallButton("Sell ${a.sellPrice}", { vm.sellArmor(a.id) }, outlined = true)
+            SmallButton("Sell ${GameEngine.salePrice(s, a.sellPrice)}", { vm.sellArmor(a.id) }, outlined = true)
         }
     }
 }

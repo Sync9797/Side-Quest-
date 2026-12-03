@@ -632,8 +632,13 @@ class GameTest {
 
     @Test
     fun forgingWeapons() {
-        val s = started().copy(parts = mapOf(WeaponType.DAGGER to PARTS_TO_FORGE + 1, WeaponType.STAFF to 2))
+        val cost = forgeCost(started().hero.level)
+        // No gold, no forging.
+        val broke = started().copy(parts = mapOf(WeaponType.DAGGER to PARTS_TO_FORGE), gold = cost - 1)
+        assertEquals(broke, GameEngine.forge(broke, WeaponType.DAGGER, rng).state)
+        val s = started().copy(parts = mapOf(WeaponType.DAGGER to PARTS_TO_FORGE + 1, WeaponType.STAFF to 2), gold = cost + 10)
         val u = GameEngine.forge(s, WeaponType.DAGGER, rng)
+        assertEquals(10, u.state.gold)
         assertEquals(1, u.state.parts[WeaponType.DAGGER])
         assertEquals(WeaponType.DAGGER, u.state.gear.single().type)
         assertEquals(u.state, GameEngine.forge(u.state, WeaponType.DAGGER, rng).state)

@@ -430,6 +430,9 @@ data class GameState(
     /** Recent store demand per item (units, when last bought) for the day [demandDay] (see [Prices]). */
     val demand: Map<Item, Pair<Double, Long>> = emptyMap(),
     val demandDay: Long = -1,
+    /** Weapons and armor sold on day [gearSoldDay]: each one pays less (see [GameEngine.salePrice]). */
+    val gearSold: Int = 0,
+    val gearSoldDay: Long = -1,
     /** The Silver or Gold shrine that rose near you today (see [RoamingShrines]). */
     val roaming: RoamingShrine? = null,
     /** Torches for dungeons (see [Torches]), steps toward the next one, and the day the morning's were given. */

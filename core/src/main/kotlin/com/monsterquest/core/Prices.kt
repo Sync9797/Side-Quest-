@@ -25,12 +25,25 @@ object Prices {
     /** What the next one costs now, and its markup (1 = the usual price). */
     fun multiplier(state: GameState, item: Item, nowMs: Long): Double = multiplierAt(demand(state, item, nowMs))
 
-    fun unitPrice(state: GameState, item: Item, nowMs: Long): Int = Math.round(item.price * multiplier(state, item, nowMs)).toInt()
+    /** Big-ticket items (this much or more) cost more as you level, so late gold still has a use. */
+    const val SCALING_FROM = 500
+    /** Their price grows by this much per hero level, up to [MAX_LEVEL_SCALE]x. */
+    const val PER_LEVEL = 0.02
+    const val MAX_LEVEL_SCALE = 3.0
+
+    fun levelScale(item: Item, level: Int): Double =
+        if (item.price < SCALING_FROM) 1.0 else (1 + PER_LEVEL * (level - 1).coerceAtLeast(0)).coerceAtMost(MAX_LEVEL_SCALE)
+
+    /** The usual price at your level, before any markup for buying a lot. */
+    fun basePrice(state: GameState, item: Item): Int = Math.round(item.price * levelScale(item, state.hero.level)).toInt()
+
+    fun unitPrice(state: GameState, item: Item, nowMs: Long): Int = Math.round(basePrice(state, item) * multiplier(state, item, nowMs)).toInt()
 
     /** What [qty] cost bought together (each one raising the next). */
     fun price(state: GameState, item: Item, qty: Int, nowMs: Long): Int {
         val d = demand(state, item, nowMs)
-        return (0 until qty).sumOf { Math.round(item.price * multiplierAt(d + it)).toInt() }
+        val base = basePrice(state, item)
+        return (0 until qty).sumOf { Math.round(base * multiplierAt(d + it)).toInt() }
     }
 
     /** Remembers a purchase. */

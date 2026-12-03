@@ -50,7 +50,7 @@ class GearTiersTest {
 
     @Test
     fun armorScrapForgesAndSmeltsAndDropsFromThugs() {
-        var s = hero(10).copy(armorParts = mapOf(ArmorType.BOOTS to PARTS_TO_FORGE), gold = 100)
+        var s = hero(10).copy(armorParts = mapOf(ArmorType.BOOTS to PARTS_TO_FORGE), gold = forgeCost(10) + 100)
         s = GameEngine.forgeArmor(s, ArmorType.BOOTS, Random(2)).state
         assertEquals(ArmorType.BOOTS, s.armor.single().type)
         assertEquals(0, s.armorParts[ArmorType.BOOTS])
@@ -176,7 +176,7 @@ class GearTiersTest {
         val r = Random(9)
         val seen = (0 until 400).map { Armory.rollArmor(10, r).type }.toSet()
         assertTrue(ArmorType.common.all { it in seen }, "${ArmorType.common - seen}")
-        var s = hero(10).copy(armorParts = mapOf(ArmorType.SANDALS to PARTS_TO_FORGE))
+        var s = hero(10).copy(armorParts = mapOf(ArmorType.SANDALS to PARTS_TO_FORGE), gold = forgeCost(10))
         s = GameEngine.forgeArmor(s, ArmorType.SANDALS, Random(2)).state
         assertEquals(ArmorType.SANDALS, s.armor.single().type)
         assertEquals(ArmorSlot.FEET, s.armor.single().type.slot)

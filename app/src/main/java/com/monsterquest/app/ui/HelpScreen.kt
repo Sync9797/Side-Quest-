@@ -248,7 +248,7 @@ private val topics = listOf(
                 "Healing potions: Potion 35% HP, Greater 60%, Expert 80% and Master, a full heal. Use them in battle, or from the Bag or a monster's page outside it; Use potion picks the smallest one that heals it fully.",
                 "Store unlocks, so each tier comes in turn: " + com.monsterquest.core.Item.entries.filter { it.price > 0 && it.minLevel > 0 && (it.kind == com.monsterquest.core.ItemKind.HEAL_HP || it.kind == com.monsterquest.core.ItemKind.HEAL_MP || it.kind == com.monsterquest.core.ItemKind.REVIVE || it.kind == com.monsterquest.core.ItemKind.CAPTURE) }.sortedBy { it.minLevel }.joinToString(", ") { "${it.label} at ${com.monsterquest.core.Stars.levelText(it.minLevel)}" } + ". Potions, Binding Crystals and Restore Potions are there from the start.",
                 "Knocked-out monsters wake after about 2 hours, or right away with a Restore Potion. Losing a battle costs 10% of your gold.",
-                "Store prices rise if you keep buying the same item (after 3, each costs 15% more, up to 2.5x) and settle back over hours. Walking heals for free.",
+                "Store prices rise if you keep buying the same item (after 3, each costs 15% more, up to 2.5x) and settle back over hours. Walking heals for free. Big-ticket items (500 gold or more, like the Incubator and the Scroll of Renewal) cost 2% more per level, up to 3x. Selling weapons and armor pays less with each piece sold in a day (10% less each, down to 40%), back to full price tomorrow.",
             ),
         ),
     ),
@@ -322,7 +322,7 @@ private val topics = listOf(
             section(
                 "Gear",
                 "Armor comes in five slots, with at least two kinds each: body (Plate for Warriors, Leather for Rogues, Robe for Mages), head (Hood or Helm), back (Cloak or Mantle, or a rare Furcloak with a fur collar that only dungeon champions carry), legs (Greaves or Leggings) and feet (Boots or Sandals). Each kind suits certain classes, which get +20% from it.",
-                "Weapons and armor of your class get +20% and extra stats by rarity. Better materials turn up as you level; diamond is always rare. Smelt a weapon for its parts and forge new gear from parts.",
+                "Weapons and armor of your class get +20% and extra stats by rarity. Better materials turn up as you level; diamond is always rare. Smelt gear for parts (Normal 2, Rare 3, Epic 5, Legendary 7) and forge new gear from parts: 5 parts plus gold that grows with your level (60 + 6 per level), a little more than forged gear sells for.",
                 "Adventures (Monsters tab) send a team to real places for gold, items and sometimes eggs while you're away.",
             ),
         ),

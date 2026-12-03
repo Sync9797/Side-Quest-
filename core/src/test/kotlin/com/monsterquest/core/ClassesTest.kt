@@ -233,7 +233,7 @@ class ClassesTest {
         s = s.copy(gear = listOf(legendary), gold = 100)
         val smelted = GameEngine.smelt(s, "l").state
         assertEquals(100 - SMELT_COST, smelted.gold)
-        assertEquals(4, smelted.parts[WeaponType.DAGGER])
+        assertEquals(7, smelted.parts[WeaponType.DAGGER])
         assertTrue(smelted.gear.isEmpty())
         assertEquals(s, GameEngine.smelt(s.copy(gold = 10), "l").state.copy(gold = 100))
         val sold = GameEngine.sellWeapon(s, "l").state

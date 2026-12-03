@@ -1705,11 +1705,13 @@ object GameEngine {
     fun forge(state: GameState, type: WeaponType, rng: Random = Random.Default): Update {
         val have = state.parts[type] ?: 0
         if (have < PARTS_TO_FORGE) return Update(state, "Need $PARTS_TO_FORGE ${type.label.lowercase()} parts to forge.")
+        val cost = forgeCost(state.hero.level)
+        if (state.gold < cost) return Update(state, "Forging costs $cost gold.")
         if (state.bagFull) return Update(state, "Bag is full.")
         val w = Armory.roll(state.hero.level, rng, type, luck = 10)
         return Update(
-            state.copy(parts = state.parts + (type to have - PARTS_TO_FORGE), gear = state.gear + w),
-            "You forged a ${w.rarity.label} ${w.name} (Lv ${w.level})!",
+            state.copy(parts = state.parts + (type to have - PARTS_TO_FORGE), gear = state.gear + w, gold = state.gold - cost),
+            "You forged a ${w.rarity.label} ${w.name} (Lv ${w.level}) for $cost gold!",
         )
     }
 
@@ -1717,11 +1719,13 @@ object GameEngine {
     fun forgeArmor(state: GameState, type: ArmorType, rng: Random = Random.Default): Update {
         val have = state.armorParts[type] ?: 0
         if (have < PARTS_TO_FORGE) return Update(state, "Need $PARTS_TO_FORGE ${type.label.lowercase()} scrap to forge.")
+        val cost = forgeCost(state.hero.level)
+        if (state.gold < cost) return Update(state, "Forging costs $cost gold.")
         if (state.bagFull) return Update(state, "Bag is full.")
         val a = Armory.rollArmor(state.hero.level, rng, type, luck = 10)
         return Update(
-            state.copy(armorParts = state.armorParts + (type to have - PARTS_TO_FORGE), armor = state.armor + a),
-            "You forged a ${a.rarity.label} ${a.name} (Lv ${a.level})!",
+            state.copy(armorParts = state.armorParts + (type to have - PARTS_TO_FORGE), armor = state.armor + a, gold = state.gold - cost),
+            "You forged a ${a.rarity.label} ${a.name} (Lv ${a.level}) for $cost gold!",
         )
     }
 
@@ -1809,22 +1813,38 @@ object GameEngine {
         )
     }
 
-    fun sellWeapon(state: GameState, id: String): Update {
-        val w = state.gear.find { it.id == id } ?: return Update(state, "Weapon not found. Take it off first.")
-        return Update(
-            state.copy(gear = state.gear.filterNot { it.id == id }, gold = state.gold + w.sellPrice),
-            "Sold ${w.rarity.label} ${w.name} for ${w.sellPrice} gold.",
-            listOf(Reward.Gold(w.sellPrice)),
-        )
+    /** Each weapon or piece of armor sold in a day pays this much less than the last... */
+    const val SALE_STEP = 0.10
+    /** ...down to this share of its price. Back to full price the next day. */
+    const val SALE_FLOOR = 0.40
+
+    /** Weapons and armor sold so far today. */
+    fun gearSalesToday(state: GameState, nowMs: Long): Int = if (state.gearSoldDay == epochDay(nowMs)) state.gearSold else 0
+
+    /** What the shop pays right now for gear worth [base]: less with each piece already sold today. */
+    fun salePrice(state: GameState, base: Int, nowMs: Long = System.currentTimeMillis()): Int =
+        maxOf(1, Math.round(base * maxOf(SALE_FLOOR, 1 - SALE_STEP * gearSalesToday(state, nowMs))).toInt())
+
+    private fun soldGear(state: GameState, nowMs: Long): GameState =
+        state.copy(gearSold = gearSalesToday(state, nowMs) + 1, gearSoldDay = epochDay(nowMs))
+
+    private fun saleNote(state: GameState, base: Int, nowMs: Long): String {
+        val next = salePrice(state, base, nowMs)
+        return if (next < base) " The shop's flush with gear today: the next sale pays ${Math.round(100.0 * next / base)}%." else ""
     }
 
-    fun sellArmor(state: GameState, id: String): Update {
+    fun sellWeapon(state: GameState, id: String, nowMs: Long = System.currentTimeMillis()): Update {
+        val w = state.gear.find { it.id == id } ?: return Update(state, "Weapon not found. Take it off first.")
+        val gold = salePrice(state, w.sellPrice, nowMs)
+        val s = soldGear(state.copy(gear = state.gear.filterNot { it.id == id }, gold = state.gold + gold), nowMs)
+        return Update(s, "Sold ${w.rarity.label} ${w.name} for $gold gold." + saleNote(s, w.sellPrice, nowMs), listOf(Reward.Gold(gold)))
+    }
+
+    fun sellArmor(state: GameState, id: String, nowMs: Long = System.currentTimeMillis()): Update {
         val a = state.armor.find { it.id == id } ?: return Update(state, "Armor not found. Take it off first.")
-        return Update(
-            state.copy(armor = state.armor.filterNot { it.id == id }, gold = state.gold + a.sellPrice),
-            "Sold ${a.rarity.label} ${a.name} for ${a.sellPrice} gold.",
-            listOf(Reward.Gold(a.sellPrice)),
-        )
+        val gold = salePrice(state, a.sellPrice, nowMs)
+        val s = soldGear(state.copy(armor = state.armor.filterNot { it.id == id }, gold = state.gold + gold), nowMs)
+        return Update(s, "Sold ${a.rarity.label} ${a.name} for $gold gold." + saleNote(s, a.sellPrice, nowMs), listOf(Reward.Gold(gold)))
     }
 
     /** Melts a weapon down into parts of its type (more for rarer weapons), for [SMELT_COST] gold. */
