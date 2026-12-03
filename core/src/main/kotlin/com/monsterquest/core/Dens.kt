@@ -86,7 +86,7 @@ object Dens {
 
     /** A throw's real chance, with a berry's boost ([bait]) and the critical catch. */
     fun throwOdds(m: Monster, bait: Double = 1.0, grade: TraceGrade = TraceGrade.GOOD): Double =
-        withCriticalCatch((throwChance(m) * bait * grade.multiplier).coerceAtMost(0.95))
+        withCriticalCatch((throwChance(m) * bait * grade.multiplier).coerceAtMost(1.0))
 
     /** The chance of taming it with [throws] throws left (a berry only helps the next one). */
     fun oddsOver(m: Monster, throws: Int, bait: Double = 1.0): Double =
@@ -161,7 +161,7 @@ object Dens {
         val m = c.monster
         if (state.storageFull) return Update(state, "Monster storage is full. Release a monster or upgrade storage first.") to null
         val critical = rng.nextDouble() < CRITICAL_CATCH
-        val chance = (throwChance(m) * c.bait * grade.multiplier).coerceAtMost(0.95)
+        val chance = (throwChance(m) * c.bait * grade.multiplier).coerceAtMost(1.0)
         val roll = rng.nextDouble()
         val success = critical || roll < chance
         val result = CastRoll(success, shakesFor(success, critical, roll, chance), critical)

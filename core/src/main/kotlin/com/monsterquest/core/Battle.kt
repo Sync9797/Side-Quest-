@@ -583,7 +583,7 @@ fun captureChance(hpFraction: Double, rarity: Rarity, levelDiff: Int, orb: Item)
     if (hpFraction > 0.5) return 0.0
     val base = (1.0 - hpFraction * 1.6) * 0.9
     val levelPenalty = 0.92.pow(max(0, levelDiff))
-    return (base * rarity.captureMultiplier * orb.power * levelPenalty).coerceIn(0.03, 0.95)
+    return (base * rarity.captureMultiplier * orb.power * levelPenalty).coerceIn(0.03, 1.0)
 }
 
 /** Hero spells aimed at an ally (or the hero) instead of an enemy. */
@@ -1050,7 +1050,7 @@ class Battle(
             captureChance(enemy.hpFraction, monsterFor(enemy.key).species.rarity, enemy.level - heroLevel, orb) * bait * grade.multiplier *
                 encounter.captureMultiplier * (enemy.status?.captureBonus ?: 1.0) * (1 + heroFighter.tameBonus) * captureBoost *
                 (if (snapFailed) SNAP_FAIL_CATCH else 1.0) * (if (monsterFor(enemy.key).alpha) Alphas.CATCH_MULTIPLIER else 1.0)
-            ).coerceIn(0.0, 0.95)
+            ).coerceIn(0.0, 1.0)
 
     // ---- Snap Bind: the first-turn gamble ------------------------------------
 
