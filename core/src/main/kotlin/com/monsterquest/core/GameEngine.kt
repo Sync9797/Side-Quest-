@@ -1302,7 +1302,7 @@ object GameEngine {
                         val left = Schedule.legendariesLeft(s, nowMs)
                         msg.append(
                             if (left > 0) " ${r.enemy.species.name} rests for today; $left more guardian can be faced, any other kind."
-                            else " That's ${Schedule.LEGENDARIES_PER_DAY} guardians today: Gold shrines rest until tomorrow.",
+                            else " That's all for today: Gold shrines rest until tomorrow.",
                         )
                     }
                     if (firstDefeat) {

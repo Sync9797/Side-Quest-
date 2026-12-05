@@ -143,7 +143,7 @@ class GameTest {
 
     @Test
     fun aBeatenLegendaryCanBeTamedNextTimeAtAnyShrine() {
-        val s = withQuests(total = 6, done = 5)
+        val s = withQuests(total = 6, done = 6)
         val saturday = at(31)
         val first = World.shrineFromPlace("1", "Museum", 0.0, 0.0, ShrineTier.GOLD)
         val (boss, mode) = GameEngine.bossEncounter(s, first, saturday, zone = utc)

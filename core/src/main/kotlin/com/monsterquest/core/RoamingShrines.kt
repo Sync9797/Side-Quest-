@@ -24,7 +24,7 @@ data class RoamingShrine(
  * of its range and it fades, and a new one rises near you, until you use one:
  * then it stays put for the rest of the day. On Gold days, beating its
  * guardian raises a new altar with a different one, while you can still face
- * more today ([Schedule.LEGENDARIES_PER_DAY]). The usual weekly quest goals
+ * more today ([Schedule.legendaryQuota]). The usual weekly quest goals
  * still decide whether it's open (see [Schedule]).
  */
 object RoamingShrines {
@@ -54,7 +54,7 @@ object RoamingShrines {
         val cur = current(state, nowMs, zone)
         val faced = if (tier == ShrineTier.GOLD) Schedule.facedToday(state, nowMs, zone) else emptyList()
         // Its guardian was faced today, and another can still be: a new altar rises with someone else.
-        val moveOn = cur != null && cur.shrine.bossSpeciesId in faced && faced.size < Schedule.LEGENDARIES_PER_DAY
+        val moveOn = cur != null && cur.shrine.bossSpeciesId in faced && faced.size < Schedule.legendaryQuota(state, nowMs, zone)
         if (cur != null && !moveOn && (used(state, cur) || World.distanceMeters(lat, lon, cur.shrine.lat, cur.shrine.lon) <= RANGE_M)) return state
         val n = (cur?.n ?: -1) + 1
         val r = Random(day * 7_919 + n * 31 + tier.ordinal)

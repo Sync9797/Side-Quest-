@@ -16,9 +16,9 @@ class LegendaryDayTest {
     private val saturday = LocalDate.of(2026, 10, 31)
     private val sunday = saturday.plusDays(1)
 
-    /** A hero who met the weekday goal, so Gold shrines are open this weekend. */
-    private fun ready(): GameState {
-        val tasks = (0 until 6).map { QuestTask("q$it", "Quest $it", createdAtMs = at(monday, 9), completedAtMs = at(monday, 10)) }
+    /** A hero who did [done] of 6 weekday quests (5 meets the goal: Gold shrines open this weekend). */
+    private fun ready(done: Int = 6): GameState {
+        val tasks = (0 until 6).map { QuestTask("q$it", "Quest $it", createdAtMs = at(monday, 9), completedAtMs = if (it < done) at(monday, 10) else null) }
         return GameEngine.chooseStarter(GameState(), "voltfawn", Random(1)).state.copy(tasks = tasks)
     }
 
@@ -41,6 +41,19 @@ class LegendaryDayTest {
         // Sunday: any of them, Saturday's included.
         listOf(water, electric, fire).forEach { assertTrue(Schedule.access(s, gold(it), at(sunday), utc).open, it) }
         assertEquals(Schedule.LEGENDARIES_PER_DAY, Schedule.legendariesLeft(s, at(sunday), utc))
+    }
+
+    @Test
+    fun justMeetingTheGoalGivesOneADay() {
+        val (water, electric) = Bestiary.bosses.take(2).map { it.id }
+        var s = ready(done = 5)
+        assertEquals(1, Schedule.legendaryQuota(s, at(saturday), utc))
+        assertEquals(2, Schedule.legendaryQuota(ready(), at(saturday), utc))
+        s = Schedule.faced(s, water, at(saturday, 10), utc)
+        assertFalse(Schedule.access(s, gold(electric), at(saturday, 15), utc).open)
+        // One more on Sunday.
+        assertTrue(Schedule.access(s, gold(electric), at(sunday), utc).open)
+        assertTrue(Schedule.access(s, gold(water), at(sunday), utc).open)
     }
 
     @Test
