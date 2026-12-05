@@ -71,7 +71,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.RepeatMode
-import android.app.TimePickerDialog
 import android.app.DatePickerDialog
 import com.monsterquest.core.TaskSource
 import java.text.SimpleDateFormat
@@ -564,13 +563,22 @@ private fun QuestEditor(
     val now = System.currentTimeMillis()
     // New to-dos start due this evening; tasks and edits keep what they have.
     var due by remember { mutableStateOf(if (task == null && !asTask) quickDue(1, now) else task?.dueMs) }
+    // The day picked, waiting for its time on the clock dial.
+    var pickedDay by remember { mutableStateOf<Triple<Int, Int, Int>?>(null) }
     fun pickDateTime() {
         val c = Calendar.getInstance().apply { timeInMillis = due ?: quickDue(1, now) }
-        DatePickerDialog(context, { _, y, m, d ->
-            TimePickerDialog(context, { _, hh, mm ->
+        DatePickerDialog(context, { _, y, m, d -> pickedDay = Triple(y, m, d) }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
+    }
+    pickedDay?.let { (y, m, d) ->
+        val c = Calendar.getInstance().apply { timeInMillis = due ?: quickDue(1, now) }
+        DialTimePickerDialog(
+            c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE),
+            onDismiss = { pickedDay = null },
+            onPick = { hh, mm ->
                 due = Calendar.getInstance().apply { set(y, m, d, hh, mm, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
-            }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), android.text.format.DateFormat.is24HourFormat(context)).show()
-        }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
+                pickedDay = null
+            },
+        )
     }
     AlertDialog(
         onDismissRequest = onDismiss,

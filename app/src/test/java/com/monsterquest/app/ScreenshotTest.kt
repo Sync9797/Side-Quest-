@@ -1751,6 +1751,17 @@ abstract class ScreenshotBase(private val device: String) {
         rule.onNodeWithText("Remind me to drink").assertExists()
     }
 
+    /** Picking a quest's time on a clock dial, with a button to type it instead. */
+    @Test fun dialTimePicker() {
+        var picked: Pair<Int, Int>? = null
+        shot("76_dial_time_picker") { com.monsterquest.app.ui.DialTimePicker(11, 30, onDismiss = {}, onPick = { h, m -> picked = h to m }) }
+        rule.onNodeWithText("Select time").assertExists()
+        rule.onNodeWithText("OK").performClick()
+        org.junit.Assert.assertEquals(11 to 30, picked)
+        rule.onNodeWithText("Type it").performClick()
+        capture("76b_type_time", 300)
+    }
+
     /** A finished line's reward, ready to claim in the Journal. */
     @Test fun journalRewards() {
         val g = com.monsterquest.core.BestiaryRewards.lineGoals.first()

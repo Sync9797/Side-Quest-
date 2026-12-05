@@ -126,9 +126,9 @@ private fun ReminderEditor(
             Column {
                 OutlinedTextField(value = title, onValueChange = { title = it.take(60) }, label = { Text("What to do") }, singleLine = true)
                 Spacer(Modifier.padding(4.dp))
-                OutlinedButton(onClick = {
-                    android.app.TimePickerDialog(context, { _, h, m -> hour = h; minute = m }, hour, minute, android.text.format.DateFormat.is24HourFormat(context)).show()
-                }, modifier = Modifier.fillMaxWidth()) { Text("Time: ${preview.timeLabel}") }
+                var dial by remember { mutableStateOf(false) }
+                OutlinedButton(onClick = { dial = true }, modifier = Modifier.fillMaxWidth()) { Text("Time: ${preview.timeLabel}") }
+                if (dial) DialTimePickerDialog(hour, minute, onDismiss = { dial = false }, onPick = { h, m -> hour = h; minute = m; dial = false })
                 Spacer(Modifier.padding(4.dp))
                 // Days of the week, Sunday first (days are numbered Monday 1 to Sunday 7).
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
