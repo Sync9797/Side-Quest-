@@ -18,13 +18,53 @@ data class Access(val open: Boolean, val reason: String)
  * - Silver shrines open Tuesday and Thursday if at least [SILVER_PERCENT]% of
  *   this week's quests so far are done (and at least [SILVER_MIN_DONE]).
  * - Gold shrines open Saturday and Sunday if at least [GOLD_PERCENT]% of the
- *   Monday–Friday quests were done (and at least [GOLD_MIN_DONE]).
+ *   Monday–Friday quests were done (and at least [GOLD_MIN_DONE]). Each day
+ *   you can face [LEGENDARIES_PER_DAY] different guardians; one you've faced
+ *   rests until the next day, while the others stay open.
  */
 object Schedule {
     const val SILVER_PERCENT = 50
     const val SILVER_MIN_DONE = 2
     const val GOLD_PERCENT = 70
     const val GOLD_MIN_DONE = 5
+    /** Different Gold guardians you can beat or tame in a day. */
+    const val LEGENDARIES_PER_DAY = 2
+
+    /** Gold guardians (species ids) beaten or tamed today. */
+    fun facedToday(state: GameState, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): List<String> =
+        if (state.legendaryDay == GameEngine.epochDay(nowMs, zone)) state.legendariesFaced else emptyList()
+
+    /** Remembers that [speciesId] was beaten or tamed at a Gold shrine today. */
+    fun faced(state: GameState, speciesId: String, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): GameState {
+        val today = facedToday(state, nowMs, zone)
+        return state.copy(legendariesFaced = if (speciesId in today) today else today + speciesId, legendaryDay = GameEngine.epochDay(nowMs, zone))
+    }
+
+    /** More Gold guardians can still be faced today. */
+    fun legendariesLeft(state: GameState, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): Int =
+        (LEGENDARIES_PER_DAY - facedToday(state, nowMs, zone).size).coerceAtLeast(0)
+
+    private fun whenBack(nowMs: Long, zone: ZoneId) =
+        if (local(nowMs, zone).dayOfWeek == DayOfWeek.SUNDAY) "next weekend" else "tomorrow"
+
+    /** A Gold shrine's guardian, once the weekend goal is met: open unless it (or the day's quota) is used up. */
+    private fun goldGuardian(state: GameState, shrine: Shrine, nowMs: Long, zone: ZoneId): Access {
+        val base = gold(state, nowMs, zone)
+        if (!base.open) return base
+        val faced = facedToday(state, nowMs, zone)
+        val id = shrine.bossSpeciesId
+        val name = id?.let { runCatching { Bestiary.get(it).name }.getOrNull() } ?: "This guardian"
+        return when {
+            id != null && id in faced -> Access(
+                false,
+                "You've faced $name today; it rests until ${whenBack(nowMs, zone)}." +
+                    if (faced.size < LEGENDARIES_PER_DAY) " Other guardians are still awake." else "",
+            )
+            faced.size >= LEGENDARIES_PER_DAY -> Access(false, "You've faced $LEGENDARIES_PER_DAY guardians today. Gold shrines wake again ${whenBack(nowMs, zone)}.")
+            faced.isNotEmpty() -> Access(true, "Open: ${LEGENDARIES_PER_DAY - faced.size} more guardian today, any but the one you've faced.")
+            else -> Access(true, base.reason + " Face up to $LEGENDARIES_PER_DAY different guardians today.")
+        }
+    }
 
     private val silverDays = setOf(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY)
     private val goldDays = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
@@ -92,6 +132,6 @@ object Schedule {
     fun access(state: GameState, shrine: Shrine, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): Access = when (shrine.tier) {
         ShrineTier.ITEM -> Access(true, "")
         ShrineTier.SILVER -> silver(state, nowMs, zone)
-        ShrineTier.GOLD -> gold(state, nowMs, zone)
+        ShrineTier.GOLD -> goldGuardian(state, shrine, nowMs, zone)
     }
 }

@@ -200,7 +200,7 @@ private val topics = listOf(
             ),
             section(
                 "Silver and Gold shrines",
-                "Silver shrines open Tue and Thu when you've done 50% of this week's quests (at least 2); Gold shrines on weekends at 70% of your weekday quests (at least 5). Gold ones hold legendaries.",
+                "Silver shrines open Tue and Thu when you've done 50% of this week's quests (at least 2); Gold shrines on weekends at 70% of your weekday quests (at least 5). Gold ones hold legendaries: each weekend day you can face 2 different guardians. One you've faced rests until the next day, while the others stay open, and a new Risen Altar rises near you with a different guardian. Sunday starts fresh, so Saturday's guardians can be faced again.",
                 "On those days a glowing shrine of that tier also rises within about 0.2 mile of you, and follows you until you use one.",
                 "Bosses act twice per round. Defeat a Gold guardian once, then come back to tame it.",
             ),

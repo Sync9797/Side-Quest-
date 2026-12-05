@@ -152,17 +152,19 @@ class GameTest {
         val won = BattleResult(BattleOutcome.WON, EncounterType.BOSS_CHALLENGE, boss!!, 0, 0, emptyMap(), emptyMap(), emptyMap(), null, first.id)
         val after = GameEngine.applyBattleResult(s, won, saturday).state
         assertTrue(boss.speciesId in after.bossesBeaten)
-        // Next time, here: tameable.
-        val later = saturday + World.BOSS_COOLDOWN_MS + 60_000
-        assertEquals("taming", GameEngine.bossEncounter(after, first, later, zone = utc).second)
-        // And the same legendary at another shrine (today's risen one, say): tameable too.
+        // It rests for the day, everywhere.
         val elsewhere = Shrine("roam:gold:1:1", "Risen shrine", 1.0, 1.0, ShrineTier.GOLD, boss.speciesId)
-        assertEquals("taming", GameEngine.bossEncounter(after, elsewhere, saturday, zone = utc).second)
+        assertNull(GameEngine.bossEncounter(after, elsewhere, saturday + World.BOSS_COOLDOWN_MS, zone = utc).first)
+        // Next time (Sunday), here: tameable.
+        val sunday = saturday + 86_400_000
+        assertEquals("taming", GameEngine.bossEncounter(after, first, sunday, zone = utc).second)
+        // And the same legendary at another shrine (Sunday's risen one, say): tameable too.
+        assertEquals("taming", GameEngine.bossEncounter(after, elsewhere, sunday, zone = utc).second)
         // A legendary never beaten is still a challenge first.
         val other = Bestiary.all.first { it.bossOnly && it.rarity == Rarity.LEGENDARY && it.id != boss.speciesId }
         val fresh = Shrine("roam:gold:1:2", "Another", 2.0, 2.0, ShrineTier.GOLD, other.id)
         assertEquals("challenge", GameEngine.bossEncounter(after, fresh, saturday, zone = utc).second)
-        val battle = GameEngine.newBattle(after, GameEngine.bossEncounter(after, elsewhere, saturday, zone = utc).first!!, EncounterType.BOSS_TAMING, elsewhere.id, rng)
+        val battle = GameEngine.newBattle(after, GameEngine.bossEncounter(after, elsewhere, sunday, zone = utc).first!!, EncounterType.BOSS_TAMING, elsewhere.id, rng)
         assertTrue(!battle.captureLocked)
     }
 

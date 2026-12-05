@@ -1297,6 +1297,13 @@ object GameEngine {
                     // The legendary remembers you wherever you meet it next.
                     if (r.encounter == EncounterType.BOSS_CHALLENGE || r.encounter == EncounterType.BOSS_TAMING) {
                         s = s.copy(bossesBeaten = s.bossesBeaten + r.enemy.speciesId)
+                        // It rests for the rest of the day; the others stay open (up to the day's quota).
+                        s = Schedule.faced(s, r.enemy.speciesId, nowMs)
+                        val left = Schedule.legendariesLeft(s, nowMs)
+                        msg.append(
+                            if (left > 0) " ${r.enemy.species.name} rests for today; $left more guardian can be faced, any other kind."
+                            else " That's ${Schedule.LEGENDARIES_PER_DAY} guardians today: Gold shrines rest until tomorrow.",
+                        )
                     }
                     if (firstDefeat) {
                         s = s.copy(stats = s.stats.copy(bossesDefeated = s.stats.bossesDefeated + 1))

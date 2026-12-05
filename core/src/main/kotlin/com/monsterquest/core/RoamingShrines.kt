@@ -22,7 +22,9 @@ data class RoamingShrine(
  * On Silver days (Tuesday, Thursday) and Gold days (Saturday, Sunday) a
  * shrine of that tier rises within [RANGE_M] (about 0.2 mile) of you. Walk out
  * of its range and it fades, and a new one rises near you, until you use one:
- * then it stays put for the rest of the day. The usual weekly quest goals
+ * then it stays put for the rest of the day. On Gold days, beating its
+ * guardian raises a new altar with a different one, while you can still face
+ * more today ([Schedule.LEGENDARIES_PER_DAY]). The usual weekly quest goals
  * still decide whether it's open (see [Schedule]).
  */
 object RoamingShrines {
@@ -50,7 +52,10 @@ object RoamingShrines {
         val tier = tierOn(nowMs, zone) ?: return if (state.roaming != null) state.copy(roaming = null) else state
         val day = GameEngine.epochDay(nowMs, zone)
         val cur = current(state, nowMs, zone)
-        if (cur != null && (used(state, cur) || World.distanceMeters(lat, lon, cur.shrine.lat, cur.shrine.lon) <= RANGE_M)) return state
+        val faced = if (tier == ShrineTier.GOLD) Schedule.facedToday(state, nowMs, zone) else emptyList()
+        // Its guardian was faced today, and another can still be: a new altar rises with someone else.
+        val moveOn = cur != null && cur.shrine.bossSpeciesId in faced && faced.size < Schedule.LEGENDARIES_PER_DAY
+        if (cur != null && !moveOn && (used(state, cur) || World.distanceMeters(lat, lon, cur.shrine.lat, cur.shrine.lon) <= RANGE_M)) return state
         val n = (cur?.n ?: -1) + 1
         val r = Random(day * 7_919 + n * 31 + tier.ordinal)
         val angle = r.nextDouble() * 2 * Math.PI
@@ -59,7 +64,10 @@ object RoamingShrines {
         val sLon = lon + dist * sin(angle) / (111_320.0 * cos(Math.toRadians(lat)))
         val id = "roam:${tier.name.lowercase()}:$day:$n"
         val name = if (tier == ShrineTier.GOLD) "Risen Altar" else "Risen Obelisk"
-        val shrine = Shrine(id, name, sLat, sLon, tier, World.guardianFor(id, tier))
+        val guardian = World.guardianFor(id, tier)?.let { g ->
+            if (g !in faced) g else Bestiary.bosses.map { it.id }.filter { it !in faced }.let { if (it.isEmpty()) g else it[r.nextInt(it.size)] }
+        }
+        val shrine = Shrine(id, name, sLat, sLon, tier, guardian)
         return state.copy(roaming = RoamingShrine(shrine, day, n, nowMs))
     }
 }

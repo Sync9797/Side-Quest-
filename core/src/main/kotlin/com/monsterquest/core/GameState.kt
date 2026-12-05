@@ -435,6 +435,9 @@ data class GameState(
     val gearSoldDay: Long = -1,
     /** The Silver or Gold shrine that rose near you today (see [RoamingShrines]). */
     val roaming: RoamingShrine? = null,
+    /** Gold guardians (species ids) beaten or tamed on day [legendaryDay] (see [Schedule.facedToday]). */
+    val legendariesFaced: List<String> = emptyList(),
+    val legendaryDay: Long = -1,
     /** Torches for dungeons (see [Torches]), steps toward the next one, and the day the morning's were given. */
     val torches: Int = 0,
     val torchSteps: Int = 0,
