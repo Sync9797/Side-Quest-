@@ -215,6 +215,7 @@ private fun MonsterList(vm: GameViewModel, sorted: List<Monster>, selectedUid: S
     var confirmRelease by remember { mutableStateOf(false) }
     BackHandler(enabled = picking) { picking = false; picked.clear() }
     val drag = remember { PartyDrag() }
+    drag.slop = with(LocalDensity.current) { 20.dp.toPx() }
     var listOrigin by remember { mutableStateOf(Offset.Zero) }
     fun drop() {
         val uid = drag.uid ?: return
@@ -222,12 +223,18 @@ private fun MonsterList(vm: GameViewModel, sorted: List<Monster>, selectedUid: S
         when {
             slot != null && slot >= MAX_PARTY_SIZE -> vm.setSwapSlot(uid, slot - MAX_PARTY_SIZE)
             slot != null -> vm.setPartySlot(uid, slot)
-            // A party or swap member dropped anywhere else goes back to the collection.
+            // Let go near the slots but on none of them: nothing changes (it doesn't fall off the team).
+            drag.overTeamArea() -> {}
+            // A party or swap member dragged down into the collection goes back to it.
             uid in s.team -> vm.toggleParty(uid)
         }
         drag.uid = null
     }
     val hovered = if (drag.uid != null) drag.hoveredSlot() else null
+    // The party and swap slots' area, from the slots themselves.
+    LaunchedEffect(drag.slots.toMap()) {
+        drag.teamArea = drag.slots.values.reduceOrNull { a, b -> Rect(minOf(a.left, b.left), minOf(a.top, b.top), maxOf(a.right, b.right), maxOf(a.bottom, b.bottom)) }
+    }
 
     // While dragging a monster, hold it near the top or bottom edge and the list scrolls that way
     // (faster the closer to the edge), so the party slots can be reached from anywhere.
@@ -264,7 +271,7 @@ private fun MonsterList(vm: GameViewModel, sorted: List<Monster>, selectedUid: S
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 // Scrolled out of view: its slots can't be dropped on.
-                DisposableEffect(Unit) { onDispose { drag.slots.clear() } }
+                DisposableEffect(Unit) { onDispose { drag.slots.clear(); drag.teamArea = null } }
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Battle party", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.weight(1f))
@@ -478,6 +485,22 @@ private fun MonsterList(vm: GameViewModel, sorted: List<Monster>, selectedUid: S
     }
 }
 
+/** A team member to pick in the "party is full" chooser. */
+@Composable
+private fun ReplaceRow(p: Monster, onPick: () -> Unit) {
+    GameCard(Modifier.padding(top = 6.dp).clickable(onClick = onPick)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            MonsterArt(p.species, Modifier.size(40.dp), shiny = p.shiny)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(p.displayName, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text("Lv ${p.level} ${p.species.element.label} • ${"%,d".format(p.power)} power", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text("Replace", fontSize = 12.sp, color = Gold, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
 /** Monster cards and empty slots share one height, so the grid lines up. */
 private val CARD_HEIGHT = 140.dp
 
@@ -501,8 +524,23 @@ private class PartyDrag {
     /** Finger position, in root coordinates. */
     var pos by mutableStateOf(Offset.Zero)
     val slots = mutableStateMapOf<Int, Rect>()
+    /** The party and swap slots together: a party monster let go in here (between slots) stays put. */
+    var teamArea by mutableStateOf<Rect?>(null)
+    /** How far outside a slot still counts as on it (set from the screen density). */
+    var slop = 0f
 
-    fun hoveredSlot(): Int? = slots.entries.firstOrNull { it.value.contains(pos) }?.key
+    /**
+     * The slot under the finger, or the nearest one within [slop] of it, so
+     * letting go in the gap between two slots (or just off one) still lands.
+     */
+    fun hoveredSlot(): Int? =
+        slots.entries
+            .filter { it.value.inflate(slop).contains(pos) }
+            .minByOrNull { (it.value.center - pos).getDistanceSquared() }
+            ?.key
+
+    /** Let go over the party area, but not on a slot. */
+    fun overTeamArea(): Boolean = teamArea?.inflate(slop)?.contains(pos) == true
 }
 
 /** Long-press a tile and drag it; dropping is handled by [onDrop]. */
@@ -623,6 +661,7 @@ private fun MonsterDetail(vm: GameViewModel, m: Monster, onBack: (() -> Unit)?) 
     var editingSlot by remember(m.uid) { mutableStateOf<Int?>(null) }
     var rerolling by remember(m.uid) { mutableStateOf(false) }
     var reskilling by remember(m.uid) { mutableStateOf(false) }
+    var replacing by remember(m.uid) { mutableStateOf(false) }
     var breeding by remember(m.uid) { mutableStateOf(false) }
     // How the move picker lists moves (kept while the screen is open).
     var moveSort by rememberSaveable { mutableStateOf(MoveSort.ROLE) }
@@ -1015,7 +1054,10 @@ private fun MonsterDetail(vm: GameViewModel, m: Monster, onBack: (() -> Unit)?) 
                     inParty -> "Bench"
                     else -> "To party"
                 },
-                { vm.toggleParty(m.uid) },
+                {
+                    // Party full: choose who it replaces (or an open swap slot).
+                    if (!inParty && m.uid !in s.swaps && s.party.size >= MAX_PARTY_SIZE) replacing = true else vm.toggleParty(m.uid)
+                },
                 Modifier.weight(1f),
             )
             SmallButton("Treat +${GameEngine.treatXp(m)} XP", { vm.feedTreat(m.uid) }, Modifier.weight(1f), enabled = s.count(Item.TREAT) > 0, outlined = true)
@@ -1162,6 +1204,29 @@ private fun MonsterDetail(vm: GameViewModel, m: Monster, onBack: (() -> Unit)?) 
                 }
             },
             confirmButton = { TextButton(onClick = { breeding = false }) { Text("Close") } },
+        )
+    }
+    if (replacing) {
+        AlertDialog(
+            onDismissRequest = { replacing = false },
+            title = { Text("Your party is full") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text("Pick who ${m.displayName} replaces. They go back to the collection.", fontSize = 13.sp)
+                    SectionTitle("Battle party", Modifier.padding(top = 8.dp))
+                    s.partyMonsters.forEachIndexed { i, p -> ReplaceRow(p) { vm.setPartySlot(m.uid, i); replacing = false } }
+                    SectionTitle("Swap slots", Modifier.padding(top = 8.dp))
+                    repeat(MAX_SWAPS) { j ->
+                        val p = s.swapMonsters.getOrNull(j)
+                        if (p != null) ReplaceRow(p) { vm.setSwapSlot(m.uid, j); replacing = false }
+                        else GameCard(Modifier.padding(top = 6.dp).clickable { vm.setSwapSlot(m.uid, j); replacing = false }) {
+                            Text("Empty swap slot: put ${m.displayName} here", fontSize = 13.sp, color = Gold)
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { replacing = false }) { Text("Cancel") } },
         )
     }
     if (reskilling) {
