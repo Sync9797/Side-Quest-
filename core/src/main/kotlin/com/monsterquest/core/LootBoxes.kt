@@ -12,7 +12,7 @@ const val STEPS_PER_MILE = 2000
 /**
  * Box levels and what they hold:
  * 1. gold and potions
- * 2. + weapon parts
+ * 2. + weapon parts or armor scrap (one or the other, half the time each)
  * 3. + spell sheets (pages)
  * 4. + a boss encounter (20% legendary); only from sessions of an hour or more
  */
@@ -33,8 +33,8 @@ enum class BoxRarity(
     val contents: String
         get() = when (this) {
             COMMON -> "Gold and potions"
-            RARE -> "Gold, potions and weapon parts"
-            EPIC -> "Gold, potions, weapon parts and spell sheets"
+            RARE -> "Gold, potions, and weapon parts or armor scrap"
+            EPIC -> "Gold, potions, weapon parts or armor scrap, and spell sheets"
             LEGENDARY -> "Everything from Level 3, plus a boss encounter (20% legendary)"
         }
 }
@@ -133,7 +133,10 @@ object LootBoxes {
     /** Potion draws in a box: one more than its level. */
     fun potionCount(level: Int): Int = level + 1
 
-    /** Weapon parts (all of one random weapon type); none in Level 1 boxes. */
+    /** Chance a box's parts are armor scrap instead of weapon parts (the same amount either way). */
+    const val ARMOR_PARTS_CHANCE = 0.5
+
+    /** Weapon parts or armor scrap (all of one random type); none in Level 1 boxes. */
     fun partRange(level: Int): IntRange = when (level) {
         1 -> IntRange.EMPTY
         2 -> 2..3
@@ -183,7 +186,17 @@ object LootBoxes {
             }
         }
         var s = state.copy(lootBoxes = state.lootBoxes.filterNot { it.id == id }, gold = state.gold + gold)
-        val granted = GameEngine.grantLoot(s, GameEngine.Loot(items = items, pages = pages, parts = GameEngine.rollParts(parts, rng, state.hero.level)))
+        // Parts are weapon parts or armor scrap, never both.
+        val armor = parts > 0 && rng.nextDouble() < ARMOR_PARTS_CHANCE
+        val granted = GameEngine.grantLoot(
+            s,
+            GameEngine.Loot(
+                items = items,
+                pages = pages,
+                parts = if (armor) emptyMap() else GameEngine.rollParts(parts, rng, state.hero.level),
+                armorParts = if (armor) GameEngine.rollArmorParts(parts, rng) else emptyMap(),
+            ),
+        )
         s = granted.state
         val text = "Level $level box: +$gold gold, ${granted.message}."
         // What came out, for the opening animation.

@@ -80,7 +80,11 @@ private fun boxRewards(): List<HelpSection> {
             "Potions: $draws (100%). Each one is: $potionOdds. Chance of at least one Restore Potion: ${pct(restoreAny)}.",
         )
         val parts = lb.partRange(lvl)
-        if (!parts.isEmpty()) pts += "Weapon parts: ${range(parts)} of one random weapon type you can use (100%)."
+        if (!parts.isEmpty()) {
+            val armor = pct(lb.ARMOR_PARTS_CHANCE)
+            val weapon = pct(1 - lb.ARMOR_PARTS_CHANCE)
+            pts += "Parts (100%): ${range(parts)} weapon parts of one random weapon type you can use ($weapon), or ${range(parts)} armor scrap of one random armor type ($armor). Never both."
+        }
         val pages = lb.pageRange(lvl)
         if (!pages.isEmpty()) pts += "Spell sheets: ${range(pages)} pages for spells you can still improve (100%; unknown spells are twice as likely)."
         pts += "Farwisp: ${pct(com.monsterquest.core.Farwisp.boxChance(lvl))}."

@@ -615,16 +615,23 @@ class GameTest {
         repeat(20) { seed ->
             val l1 = openBox(BoxRarity.COMMON, seed)
             assertTrue(l1.update.state.gold in 30..60)
-            assertEquals(0, l1.update.state.parts.values.sum())
+            assertEquals(0, l1.update.state.parts.values.sum() + l1.update.state.armorParts.values.sum())
             assertTrue(l1.update.state.spellPages.isEmpty())
             assertNull(l1.boss)
             val l2 = openBox(BoxRarity.RARE, seed).update.state
-            assertTrue(l2.parts.values.sum() > 0)
+            // Weapon parts or armor scrap, never both, in the same amounts.
+            val weapon = l2.parts.values.sum()
+            val armor = l2.armorParts.values.sum()
+            assertTrue((weapon > 0) != (armor > 0))
+            assertTrue(weapon + armor in LootBoxes.partRange(2))
             assertTrue(l2.spellPages.isEmpty())
             val l3 = openBox(BoxRarity.EPIC, seed).update.state
-            assertTrue(l3.parts.values.sum() > 0 && l3.spellPages.isNotEmpty())
+            assertTrue(l3.parts.values.sum() + l3.armorParts.values.sum() in LootBoxes.partRange(3) && l3.spellPages.isNotEmpty())
             assertNotNull(openBox(BoxRarity.LEGENDARY, seed).boss)
         }
+        // About half the boxes give armor scrap.
+        val armorBoxes = (0 until 400).count { openBox(BoxRarity.RARE, 1000 + it).update.state.armorParts.isNotEmpty() }
+        assertTrue(armorBoxes in 150..250, "$armorBoxes")
         val legendaryBosses = (1..1000).count { LootBoxes.boxBoss(10, Random(it)).species.rarity == Rarity.LEGENDARY }
         assertTrue(legendaryBosses in 150..250, "about 20%: $legendaryBosses")
         // Level 4 boxes need an hour or more off the phone.
