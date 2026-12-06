@@ -98,27 +98,26 @@ private fun boxRewards(): List<HelpSection> {
  * with what it does at rank 1 and at rank 5. Built from the game's own numbers.
  */
 private fun skillRanking(): List<HelpSection> {
-    val T = com.monsterquest.core.Trait
     val tiers = listOf(
         "Top tier: strong in almost every fight" to listOf(
-            T.MENACE, T.PACK_LEADER, T.REGENERATION, T.THICK_HIDE, T.QUICK_STEP, T.STALWART, T.MOMENTUM, T.SECOND_WIND,
+            com.monsterquest.core.Trait.MENACE, com.monsterquest.core.Trait.PACK_LEADER, com.monsterquest.core.Trait.REGENERATION, com.monsterquest.core.Trait.THICK_HIDE, com.monsterquest.core.Trait.QUICK_STEP, com.monsterquest.core.Trait.STALWART, com.monsterquest.core.Trait.MOMENTUM, com.monsterquest.core.Trait.SECOND_WIND,
         ),
         "Strong: good most of the time" to listOf(
-            T.BARBED_HIDE, T.SPORE_COAT, T.AIRBORNE, T.OVERBEARING, T.SUNBRINGER, T.STORMCALLER,
-            T.CRACKLE_SKIN, T.EMBER_HIDE, T.VENOM_BARBS, T.LAST_STAND,
+            com.monsterquest.core.Trait.BARBED_HIDE, com.monsterquest.core.Trait.SPORE_COAT, com.monsterquest.core.Trait.AIRBORNE, com.monsterquest.core.Trait.OVERBEARING, com.monsterquest.core.Trait.SUNBRINGER, com.monsterquest.core.Trait.STORMCALLER,
+            com.monsterquest.core.Trait.CRACKLE_SKIN, com.monsterquest.core.Trait.EMBER_HIDE, com.monsterquest.core.Trait.VENOM_BARBS, com.monsterquest.core.Trait.LAST_STAND,
         ),
         "Situational: strong against the right foe or in the right weather" to listOf(
-            T.KINDLING, T.LIGHTNING_EATER, T.SPRING_SOAK, T.INSULATED, T.GRIT, T.HARD_SCALES, T.SUN_CHASER, T.RAIN_RUNNER,
-            T.PLATED, T.FORTUNE, T.KEEN_SIGHT, T.UNFLAPPABLE, T.RAIN_DRINKER, T.WAKEFUL, T.IRON_SKULL, T.UNSHAKEN,
+            com.monsterquest.core.Trait.KINDLING, com.monsterquest.core.Trait.LIGHTNING_EATER, com.monsterquest.core.Trait.SPRING_SOAK, com.monsterquest.core.Trait.INSULATED, com.monsterquest.core.Trait.GRIT, com.monsterquest.core.Trait.HARD_SCALES, com.monsterquest.core.Trait.SUN_CHASER, com.monsterquest.core.Trait.RAIN_RUNNER,
+            com.monsterquest.core.Trait.PLATED, com.monsterquest.core.Trait.FORTUNE, com.monsterquest.core.Trait.KEEN_SIGHT, com.monsterquest.core.Trait.UNFLAPPABLE, com.monsterquest.core.Trait.RAIN_DRINKER, com.monsterquest.core.Trait.WAKEFUL, com.monsterquest.core.Trait.IRON_SKULL, com.monsterquest.core.Trait.UNSHAKEN,
         ),
-        "Utility: no help in a fight" to listOf(T.SNARE_AURA, T.SCAVENGER),
+        "Utility: no help in a fight" to listOf(com.monsterquest.core.Trait.SNARE_AURA, com.monsterquest.core.Trait.SCAVENGER),
     )
     val listed = tiers.flatMap { it.second }
     // Anything new that isn't placed yet still shows, at the end.
-    val rest = T.entries.filter { it.forMonster && it !in listed }
+    val rest = com.monsterquest.core.Trait.entries.filter { it.forMonster && it !in listed }
     val all = if (rest.isEmpty()) tiers else tiers + ("Other skills" to rest)
     var n = 0
-    val legendary = setOf(T.SUNBRINGER, T.STORMCALLER)
+    val legendary = setOf(com.monsterquest.core.Trait.SUNBRINGER, com.monsterquest.core.Trait.STORMCALLER)
     val intro = HelpSection(
         "How skills work",
         listOf(
