@@ -1,0 +1,168 @@
+
+The Kotlin Gradle plugin was loaded multiple times in different subprojects, which is not supported and may break the build. 
+This might happen in subprojects that apply the Kotlin plugins with the Gradle 'plugins { ... }' DSL if they specify explicit versions, even if the versions are equal.
+Please add the Kotlin plugin to the common parent project or the root project, then remove the versions in the subprojects.
+If the parent project does not need the plugin, add 'apply false' to the plugin line.
+See: https://docs.gradle.org/current/userguide/plugins.html#sec:subprojects_plugins_dsl
+The Kotlin plugin was loaded in the following projects: ':app', ':core'
+> Task :core:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:compileKotlin UP-TO-DATE
+> Task :core:compileJava NO-SOURCE
+> Task :core:processResources NO-SOURCE
+> Task :core:classes UP-TO-DATE
+> Task :core:jar UP-TO-DATE
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preReleaseBuild UP-TO-DATE
+> Task :app:mergeReleaseJniLibFolders
+> Task :app:mergeReleaseNativeLibs
+> Task :app:buildKotlinToolingMetadata
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:checkReleaseDuplicateClasses
+> Task :app:generateReleaseResValues
+
+> Task :app:stripReleaseDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libmaplibre.so.
+
+> Task :app:checkReleaseAarMetadata
+> Task :app:mapReleaseSourceSetPaths
+> Task :app:generateReleaseResources
+> Task :app:extractReleaseNativeSymbolTables
+> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:packageReleaseResources
+> Task :app:createReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksRelease
+> Task :app:parseReleaseLocalResources
+> Task :app:mergeReleaseResources
+> Task :app:processReleaseMainManifest
+> Task :app:processReleaseManifest
+> Task :app:desugarReleaseFileDependencies
+> Task :app:javaPreCompileRelease
+> Task :app:mergeReleaseStartupProfile
+> Task :app:processReleaseManifestForPackage
+> Task :app:mergeReleaseArtProfile
+> Task :app:mergeReleaseShaders
+> Task :app:compileReleaseShaders NO-SOURCE
+> Task :app:generateReleaseAssets UP-TO-DATE
+> Task :app:mergeReleaseAssets
+> Task :app:compressReleaseAssets
+> Task :app:extractReleaseVersionControlInfo
+> Task :app:processReleaseResources
+> Task :app:collectReleaseDependencies
+> Task :app:optimizeReleaseResources
+> Task :app:sdkReleaseDependencyData
+> Task :app:validateSigningRelease
+> Task :app:writeReleaseAppMetadata
+> Task :app:writeReleaseSigningConfigVersions
+> Task :app:mergeExtDexRelease
+> Task :app:compileReleaseKotlin
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:102:17 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:103:50 Cannot infer type for type parameter 'B'. Specify it explicitly.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:103:53 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:104:15 Unresolved reference 'MENACE'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:104:25 Unresolved reference 'PACK_LEADER'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:104:40 Unresolved reference 'REGENERATION'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:104:56 Unresolved reference 'THICK_HIDE'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:104:70 Unresolved reference 'QUICK_STEP'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:104:84 Unresolved reference 'STALWART'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:104:96 Unresolved reference 'MOMENTUM'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:104:108 Unresolved reference 'SECOND_WIND'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:106:41 Cannot infer type for type parameter 'B'. Specify it explicitly.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:106:44 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:107:15 Unresolved reference 'BARBED_HIDE'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:107:30 Unresolved reference 'SPORE_COAT'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:107:44 Unresolved reference 'AIRBORNE'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:107:56 Unresolved reference 'OVERBEARING'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:107:71 Unresolved reference 'SUNBRINGER'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:107:85 Unresolved reference 'STORMCALLER'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:108:15 Unresolved reference 'CRACKLE_SKIN'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:108:31 Unresolved reference 'EMBER_HIDE'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:108:45 Unresolved reference 'VENOM_BARBS'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:108:60 Unresolved reference 'LAST_STAND'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:110:77 Cannot infer type for type parameter 'B'. Specify it explicitly.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:110:80 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:111:15 Unresolved reference 'KINDLING'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:111:27 Unresolved reference 'LIGHTNING_EATER'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:111:46 Unresolved reference 'SPRING_SOAK'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:111:61 Unresolved reference 'INSULATED'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:111:74 Unresolved reference 'GRIT'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:111:82 Unresolved reference 'HARD_SCALES'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:111:97 Unresolved reference 'SUN_CHASER'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:111:111 Unresolved reference 'RAIN_RUNNER'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:112:15 Unresolved reference 'PLATED'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:112:25 Unresolved reference 'FORTUNE'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:112:36 Unresolved reference 'KEEN_SIGHT'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:112:50 Unresolved reference 'UNFLAPPABLE'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:112:65 Unresolved reference 'RAIN_DRINKER'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:112:81 Unresolved reference 'WAKEFUL'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:112:92 Unresolved reference 'IRON_SKULL'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:112:106 Unresolved reference 'UNSHAKEN'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:114:39 Cannot infer type for type parameter 'B'. Specify it explicitly.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:114:42 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:114:51 Unresolved reference 'SNARE_AURA'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:114:65 Unresolved reference 'SCAVENGER'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:116:34 Unresolved reference 'it'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:118:18 Unresolved reference 'entries'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:118:35 Unresolved reference 'it'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:118:52 Unresolved reference 'it'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:118:55 Unresolved reference 'not' for operator '!'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:119:52 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:119:70 Cannot infer type for type parameter 'B'. Specify it explicitly.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:121:21 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:121:29 Unresolved reference 'SUNBRINGER'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:121:43 Unresolved reference 'STORMCALLER'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:129:38 Cannot infer type for implicit value parameter 'it'. Specify it explicitly.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:129:38 Operator call 'component1()' is ambiguous for destructuring of type 'ERROR CLASS: Cannot infer type for parameter <destruct>'. Applicable candidates:
+fun <T> Array<out T>.component1(): T
+fun ByteArray.component1(): Byte
+fun ShortArray.component1(): Short
+fun IntArray.component1(): Int
+fun LongArray.component1(): Long
+fun FloatArray.component1(): Float
+fun DoubleArray.component1(): Double
+fun BooleanArray.component1(): Boolean
+fun CharArray.component1(): Char
+fun <T> List<T>.component1(): T
+fun <K, V> Map.Entry<K, V>.component1(): K
+fun UIntArray.component1(): UInt
+fun ULongArray.component1(): ULong
+fun UByteArray.component1(): UByte
+fun UShortArray.component1(): UShort
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:129:38 Operator call 'component2()' is ambiguous for destructuring of type 'ERROR CLASS: Cannot infer type for parameter <destruct>'. Applicable candidates:
+fun <T> Array<out T>.component2(): T
+fun ByteArray.component2(): Byte
+fun ShortArray.component2(): Short
+fun IntArray.component2(): Int
+fun LongArray.component2(): Long
+fun FloatArray.component2(): Float
+fun DoubleArray.component2(): Double
+fun BooleanArray.component2(): Boolean
+fun CharArray.component2(): Char
+fun <T> List<T>.component2(): T
+fun <K, V> Map.Entry<K, V>.component2(): V
+fun UIntArray.component2(): UInt
+fun ULongArray.component2(): ULong
+fun UByteArray.component2(): UByte
+fun UShortArray.component2(): UShort
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:132:26 Cannot infer type for value parameter 't'. Specify it explicitly.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:134:28 Unresolved reference 'describe'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:135:28 Unresolved reference 'describe'.
+e: file:///home/runner/work/Side-Quest-/Side-Quest-/app/src/main/java/com/monsterquest/app/ui/HelpScreen.kt:137:26 Unresolved reference 'label'.
+
+> Task :app:compileReleaseKotlin FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796529253872.json
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileReleaseKotlin'.
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 42s
+37 actionable tasks: 35 executed, 2 up-to-date
