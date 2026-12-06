@@ -500,6 +500,9 @@ data class Monster(
             stat(Stat.HP), stat(Stat.ATTACK), stat(Stat.MAGIC), stat(Stat.DEFENSE), stat(Stat.SPEED),
         )
 
+    /** Combat power: its current HP, Attack, Defense and Speed added up. */
+    val power: Int get() = MONSTER_STATS.sumOf { stat(it) }
+
     /** Average IV as a 0-100% "potential" rating shown in the UI. */
     val potential: Int
         get() = (MONSTER_STATS.sumOf { ivs[it] } * 100) / (MAX_IV * MONSTER_STATS.size)

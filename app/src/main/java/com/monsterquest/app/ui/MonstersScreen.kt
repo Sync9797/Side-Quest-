@@ -186,7 +186,7 @@ private fun MonsterCollection(vm: GameViewModel) {
     )
 }
 
-private enum class SortBy(val label: String) { LEVEL("Level"), TYPE("Type"), SPECIES("Species"), NAME("Name"), NEWEST("Newest"), POTENTIAL("Potential") }
+private enum class SortBy(val label: String) { LEVEL("Level"), TYPE("Type"), SPECIES("Species"), NAME("Name"), NEWEST("Newest"), POTENTIAL("Potential"), POWER("Power") }
 
 /** Party slots on top, then a tidy grid of the rest of the collection. */
 @Composable
@@ -205,6 +205,8 @@ private fun MonsterList(vm: GameViewModel, sorted: List<Monster>, selectedUid: S
             SortBy.NEWEST -> list.reversed()
             // Best genes first (ties: higher level first).
             SortBy.POTENTIAL -> list.sortedWith(compareByDescending<Monster> { it.potential }.thenByDescending { it.level })
+            // Strongest now: HP, Attack, Defense and Speed added up.
+            SortBy.POWER -> list.sortedWith(compareByDescending<Monster> { it.power }.thenByDescending { it.level })
         }
     }
     // Batch release: pick monsters from the collection, then release them together.
@@ -401,6 +403,7 @@ private fun MonsterList(vm: GameViewModel, sorted: List<Monster>, selectedUid: S
                 MonsterTile(
                     m, inParty = false, away = m.uid in away, selected = !picking && m.uid == selectedUid,
                     showPotential = sortBy == SortBy.POTENTIAL,
+                    showPower = sortBy == SortBy.POWER,
                     picked = m.uid in picked,
                     modifier = if (picking) Modifier.alpha(if (m.uid in away) 0.4f else 1f)
                     else Modifier
@@ -550,6 +553,8 @@ private fun MonsterTile(
     modifier: Modifier = Modifier,
     /** Show the monster's potential (when the list is sorted by it). */
     showPotential: Boolean = false,
+    /** Show its combat power (when the list is sorted by it). */
+    showPower: Boolean = false,
     /** Chosen for batch release. */
     picked: Boolean = false,
     onClick: () -> Unit,
@@ -586,6 +591,9 @@ private fun MonsterTile(
             Text("Lv ${m.level}" + if (m.ascension > 0) " ✦${m.ascension}" else "", fontSize = 11.sp, color = if (m.ascension > 0) Gold else MaterialTheme.colorScheme.onSurfaceVariant)
             if (showPotential) {
                 Text("  •  ${m.potential}%", fontSize = 11.sp, color = if (m.potential >= 80) Gold else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (showPower) {
+                Text("  •  ${"%,d".format(m.power)} power", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
         }
         Spacer(Modifier.height(4.dp))

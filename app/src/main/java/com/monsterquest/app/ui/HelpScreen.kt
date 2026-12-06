@@ -89,6 +89,54 @@ private fun boxRewards(): List<HelpSection> {
     }
 }
 
+/**
+ * Every monster skill, strongest first (a judgment call from what each does),
+ * with what it does at rank 1 and at rank 5. Built from the game's own numbers.
+ */
+private fun skillRanking(): List<HelpSection> {
+    val T = com.monsterquest.core.Trait
+    val tiers = listOf(
+        "Top tier: strong in almost every fight" to listOf(
+            T.MENACE, T.PACK_LEADER, T.REGENERATION, T.THICK_HIDE, T.QUICK_STEP, T.STALWART, T.MOMENTUM, T.SECOND_WIND,
+        ),
+        "Strong: good most of the time" to listOf(
+            T.BARBED_HIDE, T.SPORE_COAT, T.AIRBORNE, T.OVERBEARING, T.SUNBRINGER, T.STORMCALLER,
+            T.CRACKLE_SKIN, T.EMBER_HIDE, T.VENOM_BARBS, T.LAST_STAND,
+        ),
+        "Situational: strong against the right foe or in the right weather" to listOf(
+            T.KINDLING, T.LIGHTNING_EATER, T.SPRING_SOAK, T.INSULATED, T.GRIT, T.HARD_SCALES, T.SUN_CHASER, T.RAIN_RUNNER,
+            T.PLATED, T.FORTUNE, T.KEEN_SIGHT, T.UNFLAPPABLE, T.RAIN_DRINKER, T.WAKEFUL, T.IRON_SKULL, T.UNSHAKEN,
+        ),
+        "Utility: no help in a fight" to listOf(T.SNARE_AURA, T.SCAVENGER),
+    )
+    val listed = tiers.flatMap { it.second }
+    // Anything new that isn't placed yet still shows, at the end.
+    val rest = T.entries.filter { it.forMonster && it !in listed }
+    val all = if (rest.isEmpty()) tiers else tiers + ("Other skills" to rest)
+    var n = 0
+    val legendary = setOf(T.SUNBRINGER, T.STORMCALLER)
+    val intro = HelpSection(
+        "How skills work",
+        listOf(
+            "A monster gains its skill at level ${com.monsterquest.core.MONSTER_SKILL_LEVEL} (rank 1), and it ranks up every ${com.monsterquest.core.SKILL_RANK_LEVELS} levels to rank ${com.monsterquest.core.MAX_SKILL_RANK}.",
+            "Ranked strongest first. An Instinct Stone swaps a monster's skill for another its line can have; its page lists them, with their odds.",
+        ),
+    )
+    return listOf(intro) + all.map { (title, traits) ->
+        HelpSection(
+            title,
+            traits.map { t ->
+                n++
+                val r1 = t.describe(1, hero = false)
+                val r5 = t.describe(com.monsterquest.core.MAX_SKILL_RANK, hero = false)
+                val none = com.monsterquest.core.Bestiary.all.none { sp -> com.monsterquest.core.MonsterTraits.pool(sp).any { it.first == t } }
+                "$n. ${t.label}: $r1." + (if (r5 != r1) " At rank ${com.monsterquest.core.MAX_SKILL_RANK}: $r5." else "") +
+                    (if (t in legendary) " Legendaries only." else "") + (if (none) " No monster line has it yet." else "")
+            },
+        )
+    }
+}
+
 private val topics = listOf(
     HelpTopic(
         GameIcon.STAR, "Getting started",
@@ -134,6 +182,7 @@ private val topics = listOf(
         ),
     ),
     HelpTopic(GameIcon.CHEST, "Loot box rewards", boxRewards()),
+    HelpTopic(GameIcon.SPARK, "Monster skills, ranked", skillRanking()),
     HelpTopic(
         GameIcon.WALK, "Walking, sleep and health",
         listOf(
