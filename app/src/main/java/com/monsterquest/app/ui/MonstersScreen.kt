@@ -20,6 +20,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.layout.onSizeChanged
@@ -230,6 +232,7 @@ private fun MonsterList(vm: GameViewModel, sorted: List<Monster>, selectedUid: S
         }
         drag.uid = null
     }
+    val latestDropAll by rememberUpdatedState(::drop)
     val hovered = if (drag.uid != null) drag.hoveredSlot() else null
     // The party and swap slots' area, from the slots themselves.
     LaunchedEffect(drag.slots.toMap()) {
@@ -257,10 +260,25 @@ private fun MonsterList(vm: GameViewModel, sorted: List<Monster>, selectedUid: S
     }
 
     Box(
-        Modifier.fillMaxSize().onGloballyPositioned {
-            listOrigin = it.positionInRoot()
-            listHeight = it.size.height.toFloat()
-        },
+        Modifier
+            .fillMaxSize()
+            .onGloballyPositioned {
+                listOrigin = it.positionInRoot()
+                listHeight = it.size.height.toFloat()
+            }
+            // Follows the finger for the whole drag from up here, so the drag carries on even after
+            // the tile it started from scrolls out of view (which cancels the tile's own gesture).
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                        if (drag.uid == null) continue
+                        val c = e.changes.firstOrNull() ?: continue
+                        drag.pos = listOrigin + c.position
+                        if (e.changes.none { it.pressed }) latestDropAll()
+                    }
+                }
+            },
     ) {
         LazyVerticalGrid(
             state = gridState,
@@ -573,7 +591,8 @@ private fun Modifier.dragSource(drag: PartyDrag, uid: String, onDrop: () -> Unit
                     pin = null
                 },
                 onDragCancel = {
-                    drag.uid = null
+                    // Cancelled when the tile scrolls out of view mid-drag: the list keeps following
+                    // the finger and drops it on release, so the drag isn't lost here.
                     pin?.release()
                     pin = null
                 },
@@ -657,6 +676,8 @@ private fun MonsterDetail(vm: GameViewModel, m: Monster, onBack: (() -> Unit)?) 
     val sp = m.species
     val inParty = m.uid in s.party
     var compareUid by remember(m.uid) { mutableStateOf<String?>(null) }
+    // Hold None for 3 seconds: compare with your hero instead.
+    var compareHero by remember(m.uid) { mutableStateOf(false) }
     val other = s.monsters.find { it.uid == compareUid && it.uid != m.uid }
     var editingSlot by remember(m.uid) { mutableStateOf<Int?>(null) }
     var rerolling by remember(m.uid) { mutableStateOf(false) }
@@ -927,26 +948,80 @@ private fun MonsterDetail(vm: GameViewModel, m: Monster, onBack: (() -> Unit)?) 
         Spacer(Modifier.height(6.dp))
         Text("Compare with:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            SmallButton("None", { compareUid = null }, Modifier.align(Alignment.CenterVertically), outlined = other != null)
-            s.monsters.filter { it.uid != m.uid }.forEach { o ->
-                CompareChip(o, selected = o.uid == compareUid) { compareUid = o.uid }
+            val haptics = LocalHapticFeedback.current
+            Box(
+                Modifier.align(Alignment.CenterVertically).pointerInput(Unit) {
+                    // A secret: hold None for three seconds to size your monster up against your hero.
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                        val held = withTimeoutOrNull(3_000L) {
+                            while (true) {
+                                val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                if (e.changes.none { it.pressed }) break
+                            }
+                        } == null
+                        if (held) {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            compareHero = true
+                            compareUid = null
+                        }
+                    }
+                },
+            ) {
+                SmallButton("None", { compareUid = null; compareHero = false }, outlined = other != null || compareHero)
+            }
+            // Your party first, then the swap slots, then the rest.
+            s.monsters.filter { it.uid != m.uid }.sortedBy { o -> s.team.indexOf(o.uid).let { if (it < 0) Int.MAX_VALUE else it } }.forEach { o ->
+                CompareChip(o, selected = o.uid == compareUid) { compareUid = o.uid; compareHero = false }
+            }
+        }
+        // Your hero's battle numbers (with gear), lined up with a monster's: Attack is the higher of Attack and Magic.
+        val hero = if (compareHero && other == null) GameEngine.heroInBattle(s) else null
+        fun heroStat(st: Stat): Int? = hero?.let {
+            when (st) {
+                Stat.HP -> it.maxHp
+                Stat.ATTACK -> maxOf(it.attack, it.magic)
+                Stat.DEFENSE -> it.defense
+                Stat.SPEED -> it.speed
+                Stat.MAGIC -> it.magic
             }
         }
         GameCard {
-            if (other != null) {
+            if (other != null || hero != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.weight(1f))
-                    listOf(m, other).forEach { mon ->
-                        Column(Modifier.weight(1.4f)) {
-                            MonsterArt(mon.species, Modifier.size(40.dp), dim = mon.fainted, shiny = mon.shiny)
-                            Text(mon.displayName, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("Lv ${mon.level}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(Modifier.weight(1.4f)) {
+                        MonsterArt(m.species, Modifier.size(40.dp), dim = m.fainted, shiny = m.shiny)
+                        Text(m.displayName, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Lv ${m.level}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Column(Modifier.weight(1.4f)) {
+                        if (other != null) {
+                            MonsterArt(other.species, Modifier.size(40.dp), dim = other.fainted, shiny = other.shiny)
+                            Text(other.displayName, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Lv ${other.level}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            com.monsterquest.app.ui.art.HeroArt(
+                                s.hero.heroClass, Modifier.size(40.dp),
+                                outfit = com.monsterquest.app.ui.art.HeroOutfit.of(s, hoodDown = true),
+                            )
+                            Text(s.hero.name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Lv ${s.hero.level} • you!", fontSize = 11.sp, color = Gold)
                         }
                     }
                 }
             }
-            val scaleMax = (s.monsters + listOfNotNull(other)).flatMap { mon -> MONSTER_STATS.map { mon.stat(it) } }.maxOrNull() ?: 1
-            MONSTER_STATS.forEach { stat -> StatLine(m, other, stat, scaleMax) }
+            val theirs: (Stat) -> Int? = { st -> other?.stat(st) ?: heroStat(st) }
+            val scaleMax = (s.monsters.flatMap { mon -> MONSTER_STATS.map { mon.stat(it) } } + MONSTER_STATS.mapNotNull { theirs(it) }).maxOrNull() ?: 1
+            MONSTER_STATS.forEach { stat -> StatLine(m, theirs(stat), stat, scaleMax) }
+            if (hero != null) {
+                Text(
+                    "Your hero with weapon and armor. Their Attack is the higher of Attack and Magic.",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
         }
 
         // ---- Moves ----
@@ -1283,7 +1358,7 @@ private fun MonsterDetail(vm: GameViewModel, m: Monster, onBack: (() -> Unit)?) 
 
 /** One stat row: label with personality arrow and a star for a perfect gene, a bar, and an optional comparison. */
 @Composable
-private fun StatLine(m: Monster, other: Monster?, stat: Stat, scaleMax: Int) {
+private fun StatLine(m: Monster, otherValue: Int?, stat: Stat, scaleMax: Int) {
     val v = m.stat(stat)
     val mod = m.personality.modifier(stat)
     val arrow = when {
@@ -1301,9 +1376,9 @@ private fun StatLine(m: Monster, other: Monster?, stat: Stat, scaleMax: Int) {
                     GIcon(GameIcon.STAR, Modifier.size(13.dp), Gold)
                 }
             }
-            Text(v.toString(), fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(if (other != null) 1.4f else 0.4f))
-            if (other != null) {
-                val ov = other.stat(stat)
+            Text(v.toString(), fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(if (otherValue != null) 1.4f else 0.4f))
+            if (otherValue != null) {
+                val ov = otherValue
                 val diff = v - ov
                 Text(
                     "$ov  " + when {
@@ -1322,9 +1397,9 @@ private fun StatLine(m: Monster, other: Monster?, stat: Stat, scaleMax: Int) {
             }
         }
         Bar(v.toFloat() / scaleMax, statColor(stat), Modifier.fillMaxWidth())
-        if (other != null) {
+        if (otherValue != null) {
             Spacer(Modifier.height(2.dp))
-            Bar(other.stat(stat).toFloat() / scaleMax, statColor(stat).copy(alpha = 0.45f), Modifier.fillMaxWidth(), heightDp = 5)
+            Bar(otherValue.toFloat() / scaleMax, statColor(stat).copy(alpha = 0.45f), Modifier.fillMaxWidth(), heightDp = 5)
         }
     }
 }
