@@ -583,8 +583,8 @@ private fun WeatherDialog(vm: GameViewModel, now: Long, onDismiss: () -> Unit) {
                         w.kind.fewer.forEach { el -> WeatherTypeLine(el, "x${"%.1f".format(w.kind.boosts.getValue(el))}") }
                     }
                     when (w.kind.battle) {
-                        com.monsterquest.core.Weather.RAIN -> Text("Battles start in Rain: Water and Electric moves +25%, Fire −15%.", fontSize = 13.sp)
-                        com.monsterquest.core.Weather.DROUGHT -> Text("Battles start in a Drought: Fire and Corrupt moves +25%, Water −15%.", fontSize = 13.sp)
+                        com.monsterquest.core.Weather.RAIN -> Text("Battles start in Rain: Water and Electric moves +25%, Fire −15%, and Electric moves shock 1.5x as often.", fontSize = 13.sp)
+                        com.monsterquest.core.Weather.DROUGHT -> Text("Battles start in a Drought: Fire and Corrupt moves +25%, Water −15%, and Fire moves burn 1.5x as often.", fontSize = 13.sp)
                         com.monsterquest.core.Weather.CLEAR -> {}
                     }
                 }

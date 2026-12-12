@@ -899,8 +899,8 @@ class Battle(
             log += "${c.name} brings ${if (weather == Weather.RAIN) "a storm: it starts to rain" else "a scorching drought"}!"
         }
         when (weather) {
-            Weather.RAIN -> log += "It's raining: Water and Electric moves are stronger, Fire weaker."
-            Weather.DROUGHT -> log += "The heat is fierce: Fire and Corrupt moves are stronger, Water weaker."
+            Weather.RAIN -> log += "It's raining: Water and Electric moves are stronger, Fire weaker, and Electric moves shock more often."
+            Weather.DROUGHT -> log += "The heat is fierce: Fire and Corrupt moves are stronger, Water weaker, and Fire moves burn more often."
             Weather.CLEAR -> {}
         }
         liveWeather?.let { w ->
@@ -2154,7 +2154,8 @@ class Battle(
         for (fx in move.effects) {
             if (if (fx.targetsFoe()) !onFoe else !onSelf) continue
             when (fx) {
-                is MoveEffect.Inflict -> if (d.alive && d.status == null && rng.nextDouble() < luck(a, fx.chance)) {
+                // Rain charges Electric moves' shocks; a Drought fans Fire moves' burns.
+                is MoveEffect.Inflict -> if (d.alive && d.status == null && rng.nextDouble() < luck(a, weather.statusChance(move.type, fx.status, fx.chance))) {
                     val turns = rng.nextInt(fx.minTurns, fx.maxTurns + 1)
                     if (fx.status == Status.SLEEP) {
                         if (!fallAsleep(d, turns)) continue
@@ -2188,8 +2189,8 @@ class Battle(
                 is MoveEffect.SetWeather -> if (rng.nextDouble() < fx.chance && weather != fx.weather) {
                     weather = fx.weather
                     log += when (fx.weather) {
-                        Weather.RAIN -> "It started to rain! Water and Electric moves are stronger."
-                        Weather.DROUGHT -> "A drought sets in! Fire and Corrupt moves are stronger."
+                        Weather.RAIN -> "It started to rain! Water and Electric moves are stronger, and shocks come easier."
+                        Weather.DROUGHT -> "A drought sets in! Fire and Corrupt moves are stronger, and burns come easier."
                         Weather.CLEAR -> "The weather cleared."
                     }
                 }

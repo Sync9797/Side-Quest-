@@ -12,10 +12,26 @@ enum class Status(val label: String, val captureBonus: Double) {
 
 enum class Weather(val label: String) {
     CLEAR("Clear"),
-    /** Water and Electric moves +25%, Fire −15%. */
+    /** Water and Electric moves +25%, Fire −15%; Electric moves shock more often. */
     RAIN("Rain"),
-    /** Fire and Corrupt moves +25%, Water −15%. */
+    /** Fire and Corrupt moves +25%, Water −15%; Fire moves burn more often. */
     DROUGHT("Drought");
+
+    /**
+     * A move's chance to inflict [status]: Electric moves shock
+     * [STATUS_BOOST]x as often in Rain (it carries the charge), and Fire
+     * moves burn [STATUS_BOOST]x as often in a Drought (everything is tinder).
+     */
+    fun statusChance(type: Element, status: Status, chance: Double): Double {
+        val boosted = (this == RAIN && type == Element.ELECTRIC && status == Status.SHOCK) ||
+            (this == DROUGHT && type == Element.FIRE && status == Status.BURN)
+        return if (boosted) (chance * STATUS_BOOST).coerceAtMost(1.0) else chance
+    }
+
+    companion object {
+        /** How much likelier shocks in Rain and burns in a Drought are. */
+        const val STATUS_BOOST = 1.5
+    }
 
     fun multiplier(type: Element): Double = when (this) {
         CLEAR -> 1.0
