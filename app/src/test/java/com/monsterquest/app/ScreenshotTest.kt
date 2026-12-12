@@ -374,6 +374,23 @@ abstract class ScreenshotBase(private val device: String) {
         shot("07_battle") { AppRoot(v) }
     }
 
+    /** A fight in Rain: storm clouds, rain streaks and splashes over the backdrop; and one in Drought. */
+    @Test fun battleRain() {
+        val v = vm()
+        v.hunt()
+        v.chooseLead(null)
+        val b = v.battle!!.copy(weather = com.monsterquest.core.Weather.RAIN)
+        shot("07c_battle_rain") { com.monsterquest.app.ui.BattleScreen(b, onAction = {}, onClose = {}) }
+    }
+
+    @Test fun battleDrought() {
+        val v = vm()
+        v.hunt()
+        v.chooseLead(null)
+        val b = v.battle!!.copy(weather = com.monsterquest.core.Weather.DROUGHT)
+        shot("07d_battle_drought") { com.monsterquest.app.ui.BattleScreen(b, onAction = {}, onClose = {}) }
+    }
+
     /** Against a lone foe, pick which monster fights beside the hero; the rest wait on the bench. */
     @Test fun whoStarts() {
         val v = vm()

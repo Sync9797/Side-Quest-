@@ -37,7 +37,7 @@ class CombosTest {
     private fun fill(b: Battle) { b.allies.first { it.isHero }.mp = 999 }
 
     @Test fun everyComboIsTwoDifferentRealSpells() {
-        assertEquals(19, Combos.all.size)
+        assertEquals(22, Combos.all.size)
         for (c in Combos.all) {
             assertNotNull(Spells.byId(c.a), c.id)
             assertNotNull(Spells.byId(c.b), c.id)
@@ -124,5 +124,28 @@ class CombosTest {
         val after = GameEngine.applyBattleResult(s, b.result(), System.currentTimeMillis()).state
         assertTrue("firewhirl" in after.combosKnown)
         assertFalse("eruption" in after.combosKnown)
+    }
+
+    @Test fun venomBoltCombos() {
+        assertEquals("acid_rain", Combos.of("venom_bolt", "tide_bolt")?.id)
+        assertEquals("neurotoxin", Combos.of("spark_bolt", "venom_bolt")?.id)
+        assertEquals("toxic_mire", Combos.of("venom_bolt", "stone_bolt")?.id)
+        val venom = listOf("venom_bolt", "tide_bolt", "spark_bolt", "stone_bolt")
+        fun cast(id: String, poisoned: Boolean = false): Battle {
+            val base = state(3, setOf("acid_rain", "neurotoxin", "toxic_mire"))
+            val s = base.copy(hero = base.hero.copy(knownSpells = base.hero.knownSpells + venom, spellRanks = base.hero.spellRanks + venom.associateWith { 3 }))
+            val b = battle(s)
+            fill(b)
+            if (poisoned) b.enemy.status = Status.POISON
+            assertTrue(b.combos().any { it.first.id == id }, id)
+            b.step(BattleAction.CastCombo(id))
+            assertTrue(b.log.any { "weaves" in it }, id)
+            return b
+        }
+        cast("acid_rain"); cast("toxic_mire")
+        val plain = cast("neurotoxin")
+        assertFalse(plain.log.any { "already in" in it })
+        val boosted = cast("neurotoxin", poisoned = true)
+        assertTrue(boosted.log.any { "already in" in it })
     }
 }

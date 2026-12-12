@@ -641,6 +641,8 @@ private const val MAX_STAGES = 6
 /** Combo strength (see [Combos]): each foe takes this share of both bolts' power, a lone target more. */
 private const val ALL_FOES_SHARE = 1.0
 private const val ONE_FOE_SHARE = 1.3
+/** Neurotoxin on a foe that is already poisoned hits this much harder. */
+private const val NEUROTOXIN_POISONED = 1.6
 /** Life Steal: share of the damage shared out as healing. Shadow Siphon: each ally heals this share of an Aegis. */
 private const val LIFE_STEAL_SHARE = 0.6
 private const val SIPHON_HEAL_SHARE = 0.25
@@ -1415,6 +1417,20 @@ class Battle(
                 hitOne(ONE_FOE_SHARE * 0.9, Element.CORRUPT)
                 inflict(actor, enemy, Status.POISON, 1.0)
                 if (enemy.alive) lowerStage(enemy, BattleStat.ATTACK)
+            }
+            "acid_rain" -> hitAll(ALL_FOES_SHARE * 0.9, Element.GAS) { f, _ ->
+                inflict(actor, f, Status.POISON, 0.4)
+                if (f.alive) lowerStage(f, BattleStat.DEFENSE)
+            }
+            "neurotoxin" -> {
+                val poisoned = enemy.status == Status.POISON
+                if (poisoned) log += "The toxin is already in ${enemy.name}'s veins!"
+                hitOne(ONE_FOE_SHARE * (if (poisoned) NEUROTOXIN_POISONED else 1.0), Element.ELECTRIC)
+                inflict(actor, enemy, Status.SHOCK, 0.5)
+            }
+            "toxic_mire" -> hitAll(ALL_FOES_SHARE * 0.9, Element.EARTH) { f, _ ->
+                inflict(actor, f, Status.POISON, 0.4)
+                if (f.alive) lowerStage(f, BattleStat.SPEED)
             }
             "life_steal" -> {
                 val d = hitOne(ONE_FOE_SHARE, Element.CORRUPT)

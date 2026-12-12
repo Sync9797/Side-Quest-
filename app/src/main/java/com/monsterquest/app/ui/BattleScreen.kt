@@ -233,6 +233,8 @@ private fun BattleContent(
             Box(Modifier.fillMaxSize()) {
                 // The place the fight happens, faintly behind everything.
                 LocalScene.current?.let { Backdrop(it, Modifier.fillMaxSize().graphicsLayer { alpha = 0.45f }) }
+                // Rain clouds and rain, or a drought's haze, over the place.
+                WeatherFx(b.weather, Modifier.fillMaxSize())
                 AdaptivePanes(
                     modifier = Modifier.safeDrawingPadding().padding(12.dp),
                     compact = {
