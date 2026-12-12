@@ -391,6 +391,14 @@ abstract class ScreenshotBase(private val device: String) {
         shot("07d_battle_drought") { com.monsterquest.app.ui.BattleScreen(b, onAction = {}, onClose = {}) }
     }
 
+    @Test fun battleMiasma() {
+        val v = vm()
+        v.hunt()
+        v.chooseLead(null)
+        val b = v.battle!!.copy(weather = com.monsterquest.core.Weather.MIASMA, weatherLevel = 3)
+        shot("07f_battle_miasma") { com.monsterquest.app.ui.BattleScreen(b, onAction = {}, onClose = {}) }
+    }
+
     @Test fun battleSandstorm() {
         val v = vm()
         v.hunt()

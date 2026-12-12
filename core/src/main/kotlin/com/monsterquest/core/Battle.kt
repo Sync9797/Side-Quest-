@@ -862,6 +862,12 @@ class Battle(
     var round: Int = 0
         private set
     var weather: Weather = startWeather
+        private set(v) {
+            if (v != field) weatherLevel = 1
+            field = v
+        }
+    /** How built up the weather is: 1 to [Weather.MAX_LEVEL] (see [Weather.stacks]). */
+    var weatherLevel: Int = 1
         private set
     /** Rounds left with reversed turn order (Wild Wind). */
     var reversedRounds: Int = 0
@@ -910,6 +916,7 @@ class Battle(
             Weather.RAIN -> log += "It's raining: Water and Electric moves are stronger, Fire weaker, and Electric moves shock more often."
             Weather.DROUGHT -> log += "The heat is fierce: Fire, Corrupt and Earth moves are stronger, Water weaker, and Fire moves burn more often."
             Weather.SANDSTORM -> log += "A sandstorm rages: every move but Earth moves is less accurate."
+            Weather.MIASMA -> log += "A miasma hangs in the air: Gas and Corrupt moves are stronger, Earth weaker, and Gas moves poison more often."
             Weather.CLEAR -> {}
         }
         liveWeather?.let { w ->
@@ -1254,6 +1261,14 @@ class Battle(
         if (c.status == Status.POISON || c.status == Status.BURN || c.status == Status.FROSTBITE) tickStatus(c)
         // Cursed gear gnaws at its owner every turn until the curse is lifted.
         if (c.curseDrainPct > 0 && c.alive) hurt(c, max(1, c.maxHp * c.curseDrainPct / 100), "is drained by a curse")
+        // A fierce drought or a thick miasma can burn or poison anyone who doesn't belong in it.
+        if (c.alive && c.status == null && weatherLevel >= 2 && (weather == Weather.DROUGHT || weather == Weather.MIASMA) &&
+            c.types.none { it in weather.natives } && rng.nextDouble() < Weather.STACK_STATUS_CHANCE
+        ) {
+            c.status = if (weather == Weather.DROUGHT) Status.BURN else Status.POISON
+            c.statusTurns = 4
+            log += if (weather == Weather.DROUGHT) "${c.name} is burned by the scorching heat!" else "${c.name} is poisoned by the fumes!"
+        }
         if (!c.alive) return false
 
         if (c.status == Status.SLEEP) {
@@ -1406,8 +1421,7 @@ class Battle(
             }
             "stormsurge" -> {
                 hitAll(ALL_FOES_SHARE, Element.ELECTRIC) { f, _ -> inflict(actor, f, Status.SHOCK, 0.4) }
-                weather = Weather.RAIN
-                log += "Rain begins to fall!"
+                raiseWeather(Weather.RAIN)
             }
             "quagmire_tide" -> hitAll(ALL_FOES_SHARE, Element.WATER) { f, _ -> if (f.alive) lowerStage(f, BattleStat.SPEED) }
             "thunderhead" -> {
@@ -1417,7 +1431,7 @@ class Battle(
             }
             "sandstorm" -> hitAll(ALL_FOES_SHARE * 0.8, Element.FLIGHT) { f, _ ->
                 if (f.alive) { f.accuracyDown = true; f.scorchTurns = 3; f.scorchDamage = scaled(8, actor.level); f.scorchVerb = "is scoured by sand" }
-            }.also { if (weather != Weather.SANDSTORM) { weather = Weather.SANDSTORM; log += "A sandstorm kicks up!" } }
+            }.also { raiseWeather(Weather.SANDSTORM) }
             "toxic_gale" -> hitAll(ALL_FOES_SHARE * 0.9, Element.GAS) { f, _ -> inflict(actor, f, Status.POISON, 0.7) }
             "black_lightning" -> {
                 hitOne(ONE_FOE_SHARE, Element.CORRUPT, crit = 0.25)
@@ -1998,7 +2012,8 @@ class Battle(
             record(a, d, StrikeStyle.MISS, Element.NEUTRAL)
             return false
         }
-        var chance = accuracy / 100.0 * (1 - a.muddiedPct / 100.0) * weather.accuracy(type) *
+        val heavyRain = if (weather == Weather.RAIN && weatherLevel >= 2 && Element.WATER !in a.types) Weather.RAIN_ACCURACY else 1.0
+        var chance = accuracy / 100.0 * (1 - a.muddiedPct / 100.0) * weather.accuracy(type) * heavyRain *
             (1 + (a.rankOf(Trait.KEEN_SIGHT).takeIf { it > 0 }?.let { Trait.KEEN_SIGHT.keenSightPct(it) / 100.0 } ?: 0.0))
         if (a.accuracyDown) {
             chance *= 0.6
@@ -2083,6 +2098,36 @@ class Battle(
         hurt(a, taken, if (cut > 0) "is hurt by recoil (Iron Skull: -$cut%)" else "is hurt by recoil")
     }
 
+    /**
+     * Brings [w], or builds it up a level if it's already here and stacks.
+     * Returns false if nothing changed.
+     */
+    private fun raiseWeather(w: Weather): Boolean {
+        if (w == weather) {
+            if (!w.stacks || weatherLevel >= Weather.MAX_LEVEL) return false
+            weatherLevel++
+            log += when (w) {
+                Weather.RAIN -> if (weatherLevel == 2) "The rain gets heavier!" else "The rain becomes a downpour!"
+                Weather.DROUGHT -> if (weatherLevel == 2) "The heat gets fiercer!" else "The heat is blistering!"
+                else -> if (weatherLevel == 2) "The miasma thickens!" else "The miasma is choking!"
+            } + " " + w.levelEffect(weatherLevel)
+            return true
+        }
+        weather = w
+        log += when (w) {
+            Weather.RAIN -> "It started to rain! Water and Electric moves are stronger, and shocks come easier."
+            Weather.DROUGHT -> "A drought sets in! Fire, Corrupt and Earth moves are stronger, and burns come easier."
+            Weather.SANDSTORM -> "A sandstorm kicks up! Only Earth moves can aim through the sand."
+            Weather.MIASMA -> "A rotten miasma rolls in! Gas and Corrupt moves are stronger, and poison comes easier."
+            Weather.CLEAR -> "The wind blows the weather away. The skies are clear."
+        }
+        return true
+    }
+
+    /** The weather's level-3 boost: its own types move faster. */
+    private fun stackSpeed(c: Combatant): Double =
+        if (weather.stacks && weatherLevel >= 3 && c.types.any { it in weather.natives }) Weather.STACK_SPEED else 1.0
+
     /** Speed in battle: stat stages, then Rain Runner or Sun Chaser in their weather. */
     private fun speedOf(c: Combatant): Double {
         val rain = c.rankOf(Trait.RAIN_RUNNER)
@@ -2092,7 +2137,7 @@ class Battle(
             weather == Weather.DROUGHT && sun > 0 -> Trait.SUN_CHASER.weatherSpeed(sun)
             else -> 1.0
         }
-        return c.effectiveSpeed * mult
+        return c.effectiveSpeed * mult * stackSpeed(c)
     }
 
     /** A move spent: Overbearing foes may make it cost an extra use. */
@@ -2212,15 +2257,7 @@ class Battle(
                     fx.stats.forEach { d.stages[it] = ((d.stages[it] ?: 0) - 1).coerceAtLeast(-4) }
                     log += "${d.name}'s ${fx.stats.joinToString(", ") { it.label }} fell!"
                 }
-                is MoveEffect.SetWeather -> if (rng.nextDouble() < fx.chance && weather != fx.weather) {
-                    weather = fx.weather
-                    log += when (fx.weather) {
-                        Weather.RAIN -> "It started to rain! Water and Electric moves are stronger, and shocks come easier."
-                        Weather.DROUGHT -> "A drought sets in! Fire, Corrupt and Earth moves are stronger, and burns come easier."
-                        Weather.SANDSTORM -> "A sandstorm kicks up! Only Earth moves can aim through the sand."
-                        Weather.CLEAR -> "The wind blows the weather away. The skies are clear."
-                    }
-                }
+                is MoveEffect.SetWeather -> if (rng.nextDouble() < fx.chance) raiseWeather(fx.weather)
                 is MoveEffect.FoeAccuracyDown -> if (rng.nextDouble() < luck(a, fx.chance)) {
                     if (d.rankOf(Trait.KEEN_SIGHT) >= 3) {
                         log += "${d.name}'s Keen Sight keeps its aim!"
@@ -2490,7 +2527,7 @@ class Battle(
                 MoveEffect.Protect in m.effects -> !enemy.usedProtectLast && enemy.hpFraction < 0.5
                 m.isDamaging -> true
                 m.effects.any { it is MoveEffect.Inflict || it is MoveEffect.NightTerror } -> target.status == null
-                m.effects.any { it is MoveEffect.SetWeather } -> m.effects.filterIsInstance<MoveEffect.SetWeather>().none { it.weather == weather }
+                m.effects.any { it is MoveEffect.SetWeather } -> m.effects.filterIsInstance<MoveEffect.SetWeather>().none { it.weather == weather && (!weather.stacks || weatherLevel >= Weather.MAX_LEVEL) }
                 m.effects.contains(MoveEffect.ReverseOrder) -> reversedRounds == 0
                 m.effects.contains(MoveEffect.CureSelf) && m.effects.none { it is MoveEffect.RaiseSelf } -> enemy.status != null
                 m.effects.any { it is MoveEffect.HealSelf } && !m.isDamaging -> enemy.hpFraction < 0.6

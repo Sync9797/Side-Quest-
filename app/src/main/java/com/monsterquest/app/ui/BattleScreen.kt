@@ -234,7 +234,7 @@ private fun BattleContent(
                 // The place the fight happens, faintly behind everything.
                 LocalScene.current?.let { Backdrop(it, Modifier.fillMaxSize().graphicsLayer { alpha = 0.45f }) }
                 // Rain clouds and rain, or a drought's haze, over the place.
-                WeatherFx(b.weather, Modifier.fillMaxSize())
+                WeatherFx(b.weather, Modifier.fillMaxSize(), level = b.weatherLevel)
                 AdaptivePanes(
                     modifier = Modifier.safeDrawingPadding().padding(12.dp),
                     compact = {
@@ -277,7 +277,7 @@ private fun EnemyPanel(b: BattleView, onTarget: (String) -> Unit) {
     val e = b.enemy
     if (b.weather != Weather.CLEAR || b.reversedOrder) {
         Row(Modifier.padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            b.weather.icon()?.let { IconText(it, b.weather.label, tint = MpBlue, textColor = MpBlue, fontSize = 13.sp) }
+            b.weather.icon()?.let { IconText(it, b.weather.label(b.weatherLevel), tint = MpBlue, textColor = MpBlue, fontSize = 13.sp) }
             if (b.reversedOrder) IconText(GameIcon.WING, "Slowest move first", tint = MpBlue, textColor = MpBlue, fontSize = 13.sp)
         }
     }

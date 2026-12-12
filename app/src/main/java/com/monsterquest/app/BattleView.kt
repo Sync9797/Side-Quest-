@@ -34,6 +34,8 @@ data class BattleView(
     /** The current monster's 4 moves (empty for the hero). */
     val moves: List<Move>,
     val weather: Weather,
+    /** How built up the weather is, 1 to 3 (Rain, Drought and Miasma stack). */
+    val weatherLevel: Int = 1,
     val reversedOrder: Boolean,
     val items: List<Pair<Item, Int>>,
     val orbs: List<OrbOption>,
@@ -113,6 +115,7 @@ data class BattleView(
                 comboCooldown = b.comboCooldown,
                 moves = cur?.moves ?: emptyList(),
                 weather = b.weather,
+                weatherLevel = b.weatherLevel,
                 reversedOrder = b.reversedRounds > 0,
                 items = b.battleItems().map { it to b.count(it) },
                 // Odds shown include the 2% critical catch.

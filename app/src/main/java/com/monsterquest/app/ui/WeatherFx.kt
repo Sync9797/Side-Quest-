@@ -32,11 +32,12 @@ private const val FLASH_SECONDS = 0.35f
  * across the top, rain streaks down and lightning now and then lights the
  * sky; in Drought, a hot haze, a glaring sun and heat shimmer near the
  * ground; in a Sandstorm, a tan haze with billowing dust and grit blowing
- * sideways. Clear weather draws nothing. Held still in screenshot tests, and
+ * sideways; in a Miasma, a sickly fog with bubbles rising. Rain, Drought
+ * and Miasma grow heavier at each level. Clear weather draws nothing. Held still in screenshot tests, and
  * lighter (fewer drops, no flashes) on low-end art quality.
  */
 @Composable
-fun WeatherFx(weather: Weather, modifier: Modifier = Modifier) {
+fun WeatherFx(weather: Weather, modifier: Modifier = Modifier, level: Int = 1) {
     if (weather == Weather.CLEAR) return
     val still = ArtQuality.stillForTests
     var t by remember { mutableFloatStateOf(2.5f) }
@@ -48,23 +49,25 @@ fun WeatherFx(weather: Weather, modifier: Modifier = Modifier) {
     val reduced = ArtQuality.reduced
     Canvas(modifier) {
         when (weather) {
-            Weather.RAIN -> storm(t, reduced, flashes = !still && !reduced)
-            Weather.DROUGHT -> drought(t)
+            Weather.RAIN -> storm(t, reduced, flashes = !still && !reduced, level = level)
+            Weather.DROUGHT -> drought(t, level)
             Weather.SANDSTORM -> sandstorm(t, reduced)
+            Weather.MIASMA -> miasma(t, reduced, level)
             Weather.CLEAR -> Unit
         }
     }
 }
 
-private fun DrawScope.storm(t: Float, reduced: Boolean, flashes: Boolean) {
+private fun DrawScope.storm(t: Float, reduced: Boolean, flashes: Boolean, level: Int = 1) {
     // A heavy, darkened sky.
     drawRect(Brush.verticalGradient(0f to Color(0xCC1A2030), 0.45f to Color(0x661A2030), 1f to Color(0x331A2030)))
 
     // Lightning: a white flash over everything and a bolt from the clouds.
     if (flashes) {
-        val cycle = floor(t / LIGHTNING_EVERY).toInt()
+        val every = LIGHTNING_EVERY / level
+        val cycle = floor(t / every).toInt()
         val r = Random(cycle * 31 + 7)
-        val at = cycle * LIGHTNING_EVERY + r.nextFloat() * (LIGHTNING_EVERY - 1f)
+        val at = cycle * every + r.nextFloat() * (every - FLASH_SECONDS).coerceAtLeast(0.1f)
         val since = t - at
         if (since in 0f..FLASH_SECONDS) {
             // Two quick pulses, the way real lightning flickers.
@@ -98,7 +101,8 @@ private fun DrawScope.storm(t: Float, reduced: Boolean, flashes: Boolean) {
     }
 
     // Rain: slanted streaks falling at a few speeds.
-    val drops = if (reduced) 45 else 110
+    // Heavier rain at each level.
+    val drops = (if (reduced) 45 else 110) * (2 + level) / 3
     val r = Random(55)
     val slant = 0.22f
     repeat(drops) {
@@ -142,9 +146,10 @@ private fun DrawScope.stormBolt(r: Random, alpha: Float) {
     drawPath(p, Color.White.copy(alpha = 0.95f * alpha), style = Stroke(width = 3.5f, cap = StrokeCap.Round))
 }
 
-private fun DrawScope.drought(t: Float) {
-    // A hot, hazy sky.
+private fun DrawScope.drought(t: Float, level: Int = 1) {
+    // A hot, hazy sky, hotter at each level.
     drawRect(Brush.verticalGradient(0f to Color(0x66FF9A3C), 0.5f to Color(0x22FFB46A), 1f to Color(0x33C27A2E)))
+    if (level >= 2) drawRect(Color(0xFFFF6A2A).copy(alpha = 0.08f * (level - 1)))
     // The glaring sun, breathing slowly.
     val pulse = 1f + 0.06f * sin(t * 1.3f)
     val c = Offset(size.width * 0.82f, size.height * 0.1f)
@@ -200,5 +205,37 @@ private fun DrawScope.sandstorm(t: Float, reduced: Boolean) {
             Offset(x, y), Offset(x + len, y + len * 0.12f),
             strokeWidth = 1f + near * 1.8f, cap = StrokeCap.Round,
         )
+    }
+}
+
+private fun DrawScope.miasma(t: Float, reduced: Boolean, level: Int) {
+    // A sickly green-violet sky, thicker at each level.
+    val thick = 0.7f + 0.3f * level
+    drawRect(Brush.verticalGradient(0f to Color(0xFF3A2650).copy(alpha = 0.45f * thick), 0.6f to Color(0xFF2E4A2A).copy(alpha = 0.3f * thick), 1f to Color(0xFF4A6A2E).copy(alpha = 0.45f * thick)))
+    // Slow fog banks drifting both ways.
+    val r = Random(91)
+    repeat((if (reduced) 4 else 7) + level) { i ->
+        val dir = if (i % 2 == 0) 1f else -1f
+        val span = size.width * 1.8f
+        val speed = size.width * (0.03f + r.nextFloat() * 0.04f)
+        val raw = (r.nextFloat() * span + dir * t * speed) % span
+        val x = (if (raw < 0) raw + span else raw) - size.width * 0.4f
+        val y = size.height * (0.1f + r.nextFloat() * 0.85f)
+        val w = size.width * (0.4f + r.nextFloat() * 0.4f)
+        val h = size.height * (0.07f + r.nextFloat() * 0.06f)
+        val tint = if (r.nextBoolean()) Color(0xFF9B7FD0) else Color(0xFF8FC46A)
+        drawOval(
+            Brush.radialGradient(listOf(tint.copy(alpha = 0.22f * thick), Color.Transparent), center = Offset(x + w / 2, y + h / 2), radius = w / 2),
+            Offset(x, y), androidx.compose.ui.geometry.Size(w, h),
+        )
+    }
+    // Bubbles rising off the ground and popping.
+    repeat((if (reduced) 8 else 18) * level) {
+        val speed = 0.12f + r.nextFloat() * 0.18f
+        val phase = (r.nextFloat() + t * speed) % 1f
+        val x = size.width * r.nextFloat() + sin(t * 2f + it) * 8f
+        val y = size.height * (1f - phase * 0.7f)
+        val radius = 3f + r.nextFloat() * 7f
+        drawCircle(Color(0xFFB4E08A).copy(alpha = 0.45f * (1f - phase)), radius, Offset(x, y), style = Stroke(width = 1.5f))
     }
 }

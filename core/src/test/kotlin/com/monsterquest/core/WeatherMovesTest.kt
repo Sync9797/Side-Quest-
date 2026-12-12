@@ -75,4 +75,57 @@ class WeatherMovesTest {
         assertTrue(SHOCK_SPEED < 1.0)
         assertTrue(SLEEP_ACT_CHANCE in 0.05..0.34)
     }
+
+    @Test fun rainDroughtAndMiasmaBuildUp() {
+        val b = battleWith("rain", "bubblefin", Weather.CLEAR)
+        useUntil(b, "rain") { b.weatherLevel == 3 }
+        assertEquals(Weather.RAIN, b.weather)
+        assertEquals(3, b.weatherLevel)
+        assertTrue(b.log.any { "heavier" in it })
+        assertTrue(b.log.any { "downpour" in it })
+        // It stops at 3.
+        assertEquals(Weather.MAX_LEVEL, 3)
+
+        val m = battleWith("miasma_call", "toxbug", Weather.MIASMA)
+        assertEquals(1, m.weatherLevel)
+        useUntil(m, "miasma_call") { m.weatherLevel == 2 }
+        assertEquals(2, m.weatherLevel)
+
+        // A different weather starts over at level 1.
+        val g = battleWith("clearing_gust", "fluffchick", Weather.RAIN)
+        useUntil(g, "clearing_gust") { g.weather == Weather.CLEAR }
+        assertEquals(1, g.weatherLevel)
+
+        assertTrue(Weather.RAIN.stacks && Weather.DROUGHT.stacks && Weather.MIASMA.stacks)
+        assertTrue(!Weather.SANDSTORM.stacks)
+        assertEquals(listOf(Element.FIRE, Element.EARTH), Weather.DROUGHT.natives)
+        assertEquals("Rain III", Weather.RAIN.label(3))
+        assertEquals(1.25, Weather.MIASMA.multiplier(Element.CORRUPT))
+        assertEquals(0.45, Weather.MIASMA.statusChance(Element.GAS, Status.POISON, 0.3), 1e-9)
+        assertTrue(Weather.DROUGHT.levelEffect(2)!!.contains("burned"))
+        assertTrue(Weather.RAIN.levelEffect(3)!!.contains("Water"))
+    }
+
+    @Test fun fierceDroughtBurnsOutsiders() {
+        // A level-2 drought: someone who isn't Fire or Earth soon catches a burn from the heat.
+        var burned = false
+        var built = false
+        for (seed in 1..30) {
+            if (burned) break
+            val me = Monster.create(Bestiary.get("cindrake"), 30, Random(seed)).copy(moves = listOf("drought"))
+            val foe = Monster.create(Bestiary.get("goopling"), 30, Random(seed))
+            val b = Battle(Hero(level = 30), listOf(me), foe, EncounterType.WILD, emptyMap(), false, rng = Random(seed), fullTeam = true, startWeather = Weather.DROUGHT)
+            var guard = 0
+            while (b.outcome == BattleOutcome.ONGOING && guard++ < 40 && b.log.none { "scorching heat" in it }) {
+                b.allies.forEach { it.hp = it.maxHp; it.status = null }
+                b.enemies.forEach { it.hp = it.maxHp; it.status = null }
+                val cur = b.current ?: break
+                b.step(if (cur.isHero) BattleAction.Defend else BattleAction.UseMove("drought"))
+            }
+            if (b.weatherLevel >= 2) built = true
+            burned = b.log.any { "scorching heat" in it }
+        }
+        assertTrue(built)
+        assertTrue(burned)
+    }
 }
