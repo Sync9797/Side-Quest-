@@ -28,7 +28,7 @@ enum class Weather(val label: String) {
     /**
      * Rain, Drought and Miasma build up: calling the same weather again
      * raises it a level (up to [MAX_LEVEL]), and each level adds an effect.
-     * Level 2: Rain blurs the aim of everyone who isn't Water; a Drought
+     * Level 2: Rain blurs the aim of everyone who isn't Water or Electric; a Drought
      * can burn anyone who isn't Fire or Earth; a Miasma can poison anyone
      * who isn't Gas or Corrupt. Level 3: their own types speed up.
      */
@@ -37,7 +37,7 @@ enum class Weather(val label: String) {
     /** The types at home in this weather: spared its level-2 harm and sped up at level 3. */
     val natives: List<Element>
         get() = when (this) {
-            RAIN -> listOf(Element.WATER)
+            RAIN -> listOf(Element.WATER, Element.ELECTRIC)
             DROUGHT -> listOf(Element.FIRE, Element.EARTH)
             MIASMA -> listOf(Element.GAS, Element.CORRUPT)
             else -> emptyList()
@@ -63,7 +63,7 @@ enum class Weather(val label: String) {
     fun levelEffect(level: Int): String? = when {
         !stacks || level < 2 -> null
         level == 2 -> when (this) {
-            RAIN -> "Everyone who isn't Water is ${100 - (RAIN_ACCURACY * 100).toInt()}% less accurate."
+            RAIN -> "Everyone who isn't Water or Electric is ${100 - (RAIN_ACCURACY * 100).toInt()}% less accurate."
             DROUGHT -> "Anyone who isn't Fire or Earth may be burned by the heat each turn."
             else -> "Anyone who isn't Gas or Corrupt may be poisoned by the fumes each turn."
         }

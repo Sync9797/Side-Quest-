@@ -2012,7 +2012,7 @@ class Battle(
             record(a, d, StrikeStyle.MISS, Element.NEUTRAL)
             return false
         }
-        val heavyRain = if (weather == Weather.RAIN && weatherLevel >= 2 && Element.WATER !in a.types) Weather.RAIN_ACCURACY else 1.0
+        val heavyRain = if (weather == Weather.RAIN && weatherLevel >= 2 && a.types.none { it in weather.natives }) Weather.RAIN_ACCURACY else 1.0
         var chance = accuracy / 100.0 * (1 - a.muddiedPct / 100.0) * weather.accuracy(type) * heavyRain *
             (1 + (a.rankOf(Trait.KEEN_SIGHT).takeIf { it > 0 }?.let { Trait.KEEN_SIGHT.keenSightPct(it) / 100.0 } ?: 0.0))
         if (a.accuracyDown) {
