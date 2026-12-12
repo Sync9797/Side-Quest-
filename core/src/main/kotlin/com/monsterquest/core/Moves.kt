@@ -1,6 +1,10 @@
 package com.monsterquest.core
 
-/** Status conditions. Each one also makes the monster easier to tame. */
+/**
+ * Status conditions. Each one also makes the monster easier to tame, and
+ * each weakens it while it lasts: a burn cuts Attack, a shock halves Speed,
+ * poison softens Defense, and sleep mostly costs turns.
+ */
 enum class Status(val label: String, val captureBonus: Double) {
     SLEEP("Asleep", 1.5),
     SHOCK("Shocked", 1.3),
@@ -14,8 +18,22 @@ enum class Weather(val label: String) {
     CLEAR("Clear"),
     /** Water and Electric moves +25%, Fire −15%; Electric moves shock more often. */
     RAIN("Rain"),
-    /** Fire and Corrupt moves +25%, Water −15%; Fire moves burn more often. */
-    DROUGHT("Drought");
+    /** Fire, Corrupt and Earth moves +25%, Water −15%; Fire moves burn more often. */
+    DROUGHT("Drought"),
+    /** Blowing sand: every move but Earth moves loses accuracy. */
+    SANDSTORM("Sandstorm");
+
+    /** A move's accuracy factor in this weather: in a Sandstorm only Earth moves see clearly. */
+    fun accuracy(type: Element?): Double = if (this == SANDSTORM && type != Element.EARTH) SAND_ACCURACY else 1.0
+
+    /** What this weather does, for the battle log and Help. */
+    val effect: String
+        get() = when (this) {
+            CLEAR -> "Clear skies."
+            RAIN -> "Water and Electric moves +25%, Fire −15%, and Electric moves shock more often."
+            DROUGHT -> "Fire, Corrupt and Earth moves +25%, Water −15%, and Fire moves burn more often."
+            SANDSTORM -> "Every move but Earth moves is ${100 - (SAND_ACCURACY * 100).toInt()}% less accurate."
+        }
 
     /**
      * A move's chance to inflict [status]: Electric moves shock
@@ -31,6 +49,8 @@ enum class Weather(val label: String) {
     companion object {
         /** How much likelier shocks in Rain and burns in a Drought are. */
         const val STATUS_BOOST = 1.5
+        /** Non-Earth moves' accuracy in a Sandstorm. */
+        const val SAND_ACCURACY = 0.8
     }
 
     fun multiplier(type: Element): Double = when (this) {
@@ -41,10 +61,11 @@ enum class Weather(val label: String) {
             else -> 1.0
         }
         DROUGHT -> when (type) {
-            Element.FIRE, Element.CORRUPT -> 1.25
+            Element.FIRE, Element.CORRUPT, Element.EARTH -> 1.25
             Element.WATER -> 0.85
             else -> 1.0
         }
+        SANDSTORM -> 1.0
     }
 }
 
@@ -259,7 +280,7 @@ object Moves {
         m("ember_fang", "Ember Fang", Element.FIRE, 65, 95, "10% chance to burn, 10% chance the foe loses its next turn.", MoveEffect.Inflict(Status.BURN, 0.1, 4, 4), MoveEffect.Flinch(0.1)),
         m("fire_wave", "Fire Wave", Element.FIRE, 60, desc = "Scorches for 5 damage a turn for 5 turns.", fx = *arrayOf(MoveEffect.Scorch(5, 5))),
         m("solar_flare", "Solar Flare", Element.FIRE, 0, desc = "Blinding light: the foe's next move may miss.", fx = *arrayOf(MoveEffect.FoeAccuracyDown(1.0))),
-        m("drought", "Drought", Element.FIRE, 0, desc = "Dries up rain. Fire and Corrupt +25%, Water −15%.", fx = *arrayOf(MoveEffect.SetWeather(Weather.DROUGHT, 1.0))),
+        m("drought", "Drought", Element.FIRE, 0, desc = "Brings a drought. Fire, Corrupt and Earth +25%, Water −15%.", fx = *arrayOf(MoveEffect.SetWeather(Weather.DROUGHT, 1.0))),
         m("fire_storm", "Fire Storm", Element.FIRE, 100, 90, "A raging firestorm that sweeps every foe. 10% chance to burn each.", MoveEffect.HitsAllFoes, MoveEffect.Inflict(Status.BURN, 0.1, 4, 4)),
         m("blast_burn", "Inferno Blast", Element.FIRE, 150, 90, "Huge damage, but the user must rest next turn.", MoveEffect.Recharge),
         m("blazing_dash", "Blazing Dash", Element.FIRE, 50, desc = "Cloaked in flame: raises the user's Speed.", fx = *arrayOf(MoveEffect.RaiseSelf(listOf(BattleStat.SPEED), 1))),
@@ -314,6 +335,7 @@ object Moves {
         m("feather_flurry", "Feather Flurry", Element.FLIGHT, 18, 85, "Flings 2 to 5 razor feathers.", MoveEffect.MultiHit(2, 5)),
         m("tailwind", "Tailwind", Element.FLIGHT, 0, desc = "Rides the wind: sharply raises Speed.", fx = *arrayOf(MoveEffect.RaiseSelf(listOf(BattleStat.SPEED), 2))),
         m("razor_gale", "Razor Gale", Element.FLIGHT, 70, desc = "Cutting winds: high critical-hit chance.", fx = *arrayOf(MoveEffect.HighCrit)),
+        m("clearing_gust", "Gust", Element.FLIGHT, 40, desc = "A sweeping gust that blows away the weather: rain, drought or sandstorm.", fx = *arrayOf(MoveEffect.SetWeather(Weather.CLEAR, 1.0))),
         m("roost", "Roost", Element.FLIGHT, 0, desc = "Lands to rest and heals 30% of its HP.", fx = *arrayOf(MoveEffect.HealSelf(30))),
 
         // ---- Gas ----
@@ -357,6 +379,8 @@ object Moves {
         m("thorn_trap", "Thorn Trap", Element.EARTH, 0, desc = "Thorns that cut 6 damage a turn for 5 turns.", fx = *arrayOf(MoveEffect.Scorch(6, 5))),
         m("ground_pound", "Ground Pound", Element.EARTH, 65, desc = "20% chance the foe loses its next turn.", fx = *arrayOf(MoveEffect.Flinch(0.2))),
         m("jagged_edge", "Jagged Edge", Element.EARTH, 100, 80, "Jagged stones: high critical-hit chance.", MoveEffect.HighCrit),
+        m("sand_squall", "Sandstorm", Element.EARTH, 0, desc = "Whips up a sandstorm: every move but Earth moves is 20% less accurate.", fx = *arrayOf(MoveEffect.SetWeather(Weather.SANDSTORM, 1.0))),
+        m("dust_devil", "Dust Devil", Element.EARTH, 65, 95, "A spinning column of grit. 30% chance to whip up a sandstorm.", MoveEffect.SetWeather(Weather.SANDSTORM, 0.3)),
         m("smack_down", "Knockdown", Element.EARTH, 65, desc = "Hurls a rock that reaches fliers. Against a hovering foe: 85 power, and it's knocked down so Earth moves hit it for the rest of the battle.", fx = *arrayOf(MoveEffect.SmackDown(85))),
 
         // ---- More attacks: 8 per type, each type with its own strength ----
@@ -487,11 +511,11 @@ object Moves {
         Element.FIRE to listOf(1 to "spit_fire", 4 to "blazing_dash", 7 to "ember_fang", 11 to "ember_barrage", 12 to "flame_shield", 13 to "fire_wave", 16 to "heat_claws", 18 to "solar_flare", 22 to "drought", 25 to "kindle", 30 to "fire_storm", 34 to "lava_spray", 40 to "blast_burn", 6 to "cinder_jab", 14 to "flare_rush", 21 to "searing_blade", 29 to "magma_fist", 36 to "wildfire_charge", 44 to "meteor_flame", 52 to "sunfire", 60 to "supernova", 18 to "wisp_flame", 32 to "flame_torrent", 48 to "meltdown"),
         Element.ELECTRIC to listOf(1 to "crackle_jolt", 3 to "quick_bolt", 5 to "shock", 9 to "jolt_strike", 12 to "spark_storm", 12 to "static_barrier", 16 to "static_wave", 20 to "storm_gather", 22 to "volt_fang", 26 to "thunder_bolt", 38 to "volt_crash", 44 to "arc_cannon", 6 to "static_jolt", 14 to "galvanize", 21 to "charge_net", 29 to "ion_storm", 36 to "volt_snare", 44 to "plasma_lance", 52 to "thunderclap", 60 to "judgment_bolt", 10 to "static_field", 18 to "volt_punch"),
         Element.WATER to listOf(1 to "spray_blind", 4 to "jet_dash", 8 to "water_shot", 10 to "bubble_barrage", 12 to "wave_guard", 15 to "drench", 18 to "rain", 24 to "tidal_slam", 28 to "hydro_blast", 32 to "cleansing_wave", 36 to "hydro_surprise", 6 to "ripple_dart", 14 to "rapid_current", 21 to "tidal_crash", 29 to "riptide", 36 to "undertow", 44 to "torrent_rush", 52 to "tidal_wave", 60 to "tsunami", 12 to "bubble_jet", 16 to "pulse_ring"),
-        Element.FLIGHT to listOf(1 to "beak_strike", 4 to "swoop_strike", 7 to "gale_puff", 10 to "feather_flurry", 12 to "iron_wing", 12 to "wind_wall", 15 to "tailwind", 17 to "lullaby", 22 to "wind_tunnel", 25 to "razor_gale", 27 to "flying_kick", 30 to "roost", 32 to "wild_wind", 38 to "dive_bomb", 6 to "wing_flick", 14 to "rising_strike", 21 to "updraft", 29 to "wind_slash", 36 to "soaring_strike", 44 to "ascent", 52 to "cyclone_fury", 60 to "talon_storm", 9 to "wing_strike", 48 to "reckless_dive", 56 to "sky_strike"),
+        Element.FLIGHT to listOf(1 to "beak_strike", 4 to "swoop_strike", 7 to "gale_puff", 10 to "feather_flurry", 12 to "iron_wing", 12 to "wind_wall", 15 to "tailwind", 17 to "lullaby", 22 to "wind_tunnel", 25 to "razor_gale", 27 to "flying_kick", 30 to "roost", 32 to "wild_wind", 11 to "clearing_gust", 38 to "dive_bomb", 6 to "wing_flick", 14 to "rising_strike", 21 to "updraft", 29 to "wind_slash", 36 to "soaring_strike", 44 to "ascent", 52 to "cyclone_fury", 60 to "talon_storm", 9 to "wing_strike", 48 to "reckless_dive", 56 to "sky_strike"),
         Element.GAS to listOf(1 to "puff", 3 to "toxic_barrage", 6 to "noxious_cloud", 9 to "venom_fang", 12 to "toxic_veil", 14 to "spore_cloud", 17 to "toxic_wave", 20 to "corrode", 23 to "smog_screen", 25 to "filth_shot", 27 to "cleansing_breath", 30 to "acid_rain", 38 to "miasma_burst", 6 to "noxious_spit", 14 to "venom_surge", 21 to "drowsy_mist", 29 to "toxic_cloud", 36 to "sludge_shot", 44 to "plague_fang", 52 to "caustic_burst", 60 to "pandemic", 4 to "caustic_mist", 11 to "numbing_spores", 16 to "ooze_shot"),
         Element.CORRUPT to listOf(1 to "feral_growl", 4 to "sucker_punch", 8 to "hex_barrage", 10 to "dark_wave", 12 to "shadow_veil", 16 to "corruptive_bite", 19 to "dusk_slash", 24 to "night_terror", 27 to "dark_pact", 30 to "umbral_claw", 33 to "soul_drain", 38 to "void_pulse", 6 to "low_blow", 14 to "spiteful_jab", 21 to "eye_gouge", 29 to "backstab", 36 to "rend", 44 to "dread_howl", 48 to "life_absorb", 52 to "hollowing_strike", 60 to "doomfall", 26 to "gloom_orb", 32 to "shadow_pulse"),
         Element.MYTHICAL to listOf(100 to "genesis_bloom"),
-        Element.EARTH to listOf(1 to "seed_bomb", 3 to "rock_blast", 6 to "mulch", 10 to "sap", 12 to "stoneskin", 12 to "stone_wall", 15 to "stone_hurl", 18 to "thorn_trap", 22 to "mega_sap", 25 to "ground_pound", 8 to "thorn_lash", 34 to "ground_rupture", 38 to "jagged_edge", 40 to "leaf_storm", 6 to "stone_knuckle", 14 to "bedrock_press", 21 to "mud_fling", 29 to "shield_bash", 36 to "rockslide", 44 to "iron_root", 52 to "mountain_crush", 60 to "titan_slam", 17 to "razor_leaves", 19 to "boulder_trap", 30 to "verdant_blade"),
+        Element.EARTH to listOf(1 to "seed_bomb", 3 to "rock_blast", 6 to "mulch", 10 to "sap", 12 to "stoneskin", 12 to "stone_wall", 15 to "stone_hurl", 18 to "thorn_trap", 22 to "mega_sap", 23 to "sand_squall", 25 to "ground_pound", 27 to "dust_devil", 8 to "thorn_lash", 34 to "ground_rupture", 38 to "jagged_edge", 40 to "leaf_storm", 6 to "stone_knuckle", 14 to "bedrock_press", 21 to "mud_fling", 29 to "shield_bash", 36 to "rockslide", 44 to "iron_root", 52 to "mountain_crush", 60 to "titan_slam", 17 to "razor_leaves", 19 to "boulder_trap", 30 to "verdant_blade"),
     )
 
     /**

@@ -812,9 +812,9 @@ class GameTest {
         b.enemy.status = Status.SLEEP
         b.enemy.statusTurns = 99
         assertTrue(b.captureOdds(Item.BINDING_CRYSTAL) > awake)
-        val heroHp = b.allies.first().hp
+        // Asleep it mostly loses its turns (now and then it lashes out in its sleep).
         repeat(5) { b.step(BattleAction.Defend) }
-        assertEquals(heroHp, b.allies.first().hp)
+        assertTrue(b.log.count { "fast asleep" in it } >= b.log.count { "in its sleep" in it })
     }
 
     @Test

@@ -391,6 +391,14 @@ abstract class ScreenshotBase(private val device: String) {
         shot("07d_battle_drought") { com.monsterquest.app.ui.BattleScreen(b, onAction = {}, onClose = {}) }
     }
 
+    @Test fun battleSandstorm() {
+        val v = vm()
+        v.hunt()
+        v.chooseLead(null)
+        val b = v.battle!!.copy(weather = com.monsterquest.core.Weather.SANDSTORM)
+        shot("07e_battle_sandstorm") { com.monsterquest.app.ui.BattleScreen(b, onAction = {}, onClose = {}) }
+    }
+
     /** Against a lone foe, pick which monster fights beside the hero; the rest wait on the bench. */
     @Test fun whoStarts() {
         val v = vm()

@@ -347,6 +347,7 @@ fun Status.icon(): GameIcon = when (this) {
 fun Weather.icon(): GameIcon? = when (this) {
     Weather.RAIN -> GameIcon.RAIN
     Weather.DROUGHT -> GameIcon.SUN
+    Weather.SANDSTORM -> GameIcon.WIND
     Weather.CLEAR -> null
 }
 

@@ -59,7 +59,7 @@ object Combos {
         Combo("stormsurge", "Stormsurge", TIDE, SPARK, Kind.ATTACK, "Charged water hits every foe, likely to shock; brings rain"),
         Combo("quagmire_tide", "Quagmire Tide", TIDE, STONE, Kind.ATTACK, "A flood of mud hits every foe and slows them"),
         Combo("thunderhead", "Thunderhead", GUST, SPARK, Kind.ATTACK, "A storm cloud strikes every foe; your side moves first next round"),
-        Combo("sandstorm", "Sandstorm", GUST, STONE, Kind.ATTACK, "Blinding sand hits every foe and keeps scouring them for 3 turns"),
+        Combo("sandstorm", "Sandstorm", GUST, STONE, Kind.ATTACK, "Blinding sand hits every foe, keeps scouring them for 3 turns, and whips up a sandstorm"),
         Combo("toxic_gale", "Toxic Gale", GUST, VENOM, Kind.ATTACK, "A poisoned wind hits every foe, likely to poison"),
         Combo("black_lightning", "Black Lightning", SHADOW, SPARK, Kind.ATTACK, "Dark lightning: likely to land a critical hit, and may put the foe to sleep"),
         Combo("acid_rain", "Acid Rain", TIDE, VENOM, Kind.ATTACK, "A caustic downpour hits every foe, may poison, and eats away their Defense"),

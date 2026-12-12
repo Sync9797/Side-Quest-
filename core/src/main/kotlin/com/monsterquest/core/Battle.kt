@@ -629,6 +629,12 @@ const val SHOCK_SPEED = 0.5
 /** Burned fighters' physical attacks hit for this share. */
 const val BURN_ATTACK = 0.75
 
+/** Poisoned fighters defend with this share of their Defense. */
+const val POISON_DEFENSE = 0.8
+
+/** The chance a sleeping fighter acts anyway (it still sleeps). */
+const val SLEEP_ACT_CHANCE = 0.2
+
 /** Same-type attack bonus (STAB): a move of one of the user's own types hits 1.5x, as in the classic games. */
 const val SAME_TYPE_BONUS = 1.5
 
@@ -902,7 +908,8 @@ class Battle(
         }
         when (weather) {
             Weather.RAIN -> log += "It's raining: Water and Electric moves are stronger, Fire weaker, and Electric moves shock more often."
-            Weather.DROUGHT -> log += "The heat is fierce: Fire and Corrupt moves are stronger, Water weaker, and Fire moves burn more often."
+            Weather.DROUGHT -> log += "The heat is fierce: Fire, Corrupt and Earth moves are stronger, Water weaker, and Fire moves burn more often."
+            Weather.SANDSTORM -> log += "A sandstorm rages: every move but Earth moves is less accurate."
             Weather.CLEAR -> {}
         }
         liveWeather?.let { w ->
@@ -1254,10 +1261,13 @@ class Battle(
             if (!c.alive) return false
             tickStatus(c)
             if (c.status == Status.SLEEP) {
-                log += "${c.name} is fast asleep."
-                return false
-            }
-            log += "${c.name} woke up!"
+                // Sleep isn't a sure thing: now and then it lashes out half awake.
+                if (rng.nextDouble() >= SLEEP_ACT_CHANCE) {
+                    log += "${c.name} is fast asleep."
+                    return false
+                }
+                log += "${c.name} stirs and lashes out in its sleep!"
+            } else log += "${c.name} woke up!"
         }
         if (c.mustRecharge) {
             c.mustRecharge = false
@@ -1363,7 +1373,7 @@ class Battle(
         fun hitAll(share: Double, element: Element, after: (Combatant, Int) -> Unit = { _, _ -> }): Int {
             var total = 0
             for (f in enemies.filter { it.alive }) {
-                if (!rollHit(actor, f, 100)) continue
+                if (!rollHit(actor, f, 100, element)) continue
                 val d = strike(actor, f, (power * share).roundToInt().coerceAtLeast(1), element, useMagic = true, verb = "hits", style = StrikeStyle.BOLT)
                 afterHeroHit(actor, f, d)
                 total += d
@@ -1373,7 +1383,7 @@ class Battle(
         }
         fun hitOne(share: Double, element: Element, pierce: Boolean = false, crit: Double = 0.0): Int {
             val t = enemy
-            if (!t.alive || !rollHit(actor, t, 100)) return 0
+            if (!t.alive || !rollHit(actor, t, 100, element)) return 0
             val d = strike(actor, t, (power * share).roundToInt().coerceAtLeast(1), element, useMagic = true, verb = "hits", style = StrikeStyle.BOLT, extraCrit = crit, pierce = pierce)
             afterHeroHit(actor, t, d)
             return d
@@ -1407,7 +1417,7 @@ class Battle(
             }
             "sandstorm" -> hitAll(ALL_FOES_SHARE * 0.8, Element.FLIGHT) { f, _ ->
                 if (f.alive) { f.accuracyDown = true; f.scorchTurns = 3; f.scorchDamage = scaled(8, actor.level); f.scorchVerb = "is scoured by sand" }
-            }
+            }.also { if (weather != Weather.SANDSTORM) { weather = Weather.SANDSTORM; log += "A sandstorm kicks up!" } }
             "toxic_gale" -> hitAll(ALL_FOES_SHARE * 0.9, Element.GAS) { f, _ -> inflict(actor, f, Status.POISON, 0.7) }
             "black_lightning" -> {
                 hitOne(ONE_FOE_SHARE, Element.CORRUPT, crit = 0.25)
@@ -1513,14 +1523,14 @@ class Battle(
                     if (actor.weaponSweepPct > 0) {
                         // A scythe reaps every foe in one swing.
                         for (foe in enemies.filter { it.alive }) {
-                            if (floatsOver(actor, foe, actor.attackElement) || !rollHit(actor, foe, actor.weaponAccuracy)) continue
+                            if (floatsOver(actor, foe, actor.attackElement) || !rollHit(actor, foe, actor.weaponAccuracy, actor.attackElement)) continue
                             val dmg = strike(actor, foe, (power * actor.weaponSweepPct / 100).coerceAtLeast(1), actor.attackElement, useMagic = false, verb = "reaps", style = StrikeStyle.SLASH, pierce = actor.weaponPierce)
                             afterHeroHit(actor, foe, dmg, basic = true)
                         }
                     } else {
                         // Daggers strike twice; an axe splits raised Defense but misses more.
                         repeat(actor.hits) {
-                            if (enemy.alive && !floatsOver(actor, enemy, actor.attackElement) && rollHit(actor, enemy, actor.weaponAccuracy)) {
+                            if (enemy.alive && !floatsOver(actor, enemy, actor.attackElement) && rollHit(actor, enemy, actor.weaponAccuracy, actor.attackElement)) {
                                 val dmg = strike(actor, enemy, power, actor.attackElement, useMagic = false, verb = "attacks", style = StrikeStyle.SLASH, pierce = actor.weaponPierce)
                                 afterHeroHit(actor, enemy, dmg, basic = true)
                             }
@@ -1528,7 +1538,7 @@ class Battle(
                     }
                     // Kleptomaniac: the off-hand weapon follows up.
                     if (actor.offhandPct > 0) repeat(actor.offhandHits) {
-                        if (enemy.alive && !floatsOver(actor, enemy, actor.offhandElement) && rollHit(actor, enemy, 100)) {
+                        if (enemy.alive && !floatsOver(actor, enemy, actor.offhandElement) && rollHit(actor, enemy, 100, actor.offhandElement)) {
                             val power = (40 * actor.offhandPct / 100).coerceAtLeast(1)
                             val dmg = strike(actor, enemy, power, actor.offhandElement, useMagic = false, verb = "strikes with the off hand at", style = StrikeStyle.SLASH)
                             afterHeroHit(actor, enemy, dmg, basic = true)
@@ -1615,14 +1625,14 @@ class Battle(
                         val share = if (skill.id == Spells.MUD_SLING) SpellMastery.mudslideShare(m) else SpellMastery.stormShare(m)
                         log += "${actor.name}'s ${SpellMastery.path(skill.id, 1)?.name ?: skill.name} strikes every foe!"
                         for (foe in enemies.filter { it.alive }) {
-                            if (floatsOver(actor, foe, skill.element) || !rollHit(actor, foe, 100)) continue
+                            if (floatsOver(actor, foe, skill.element) || !rollHit(actor, foe, 100, skill.element)) continue
                             val d = strike(actor, foe, (skill.power * share).roundToInt().coerceAtLeast(1), skill.element, useMagic = true, verb = "hits", style = StrikeStyle.BOLT)
                             afterHeroHit(actor, foe, d)
                             if (skill.id == Spells.MUD_SLING && foe.alive) muddy(foe)
                         }
                         return true
                     }
-                    if (floatsOver(actor, enemy, skill.element) || !rollHit(actor, enemy, 100)) return true
+                    if (floatsOver(actor, enemy, skill.element) || !rollHit(actor, enemy, 100, skill.element)) return true
                     val target = enemy
                     // Lance: more power, and its type's effect.
                     val lance = path == 2 && skill.id != Spells.MUD_SLING
@@ -1980,7 +1990,7 @@ class Battle(
     }
 
     /** Accuracy check, including blinding effects. Logs a miss. */
-    private fun rollHit(a: Combatant, d: Combatant, accuracy: Int): Boolean {
+    private fun rollHit(a: Combatant, d: Combatant, accuracy: Int, type: Element? = null): Boolean {
         if (a.missNext) {
             a.missNext = false
             a.accuracyDown = false
@@ -1988,7 +1998,7 @@ class Battle(
             record(a, d, StrikeStyle.MISS, Element.NEUTRAL)
             return false
         }
-        var chance = accuracy / 100.0 * (1 - a.muddiedPct / 100.0) *
+        var chance = accuracy / 100.0 * (1 - a.muddiedPct / 100.0) * weather.accuracy(type) *
             (1 + (a.rankOf(Trait.KEEN_SIGHT).takeIf { it > 0 }?.let { Trait.KEEN_SIGHT.keenSightPct(it) / 100.0 } ?: 0.0))
         if (a.accuracyDown) {
             chance *= 0.6
@@ -2117,7 +2127,7 @@ class Battle(
         if (t.protecting) log += "${move.name} pierces ${t.name}'s guard!"
         val smack = move.effects.filterIsInstance<MoveEffect.SmackDown>().firstOrNull()
         if (floatsOver(a, t, move.type, smackDown = smack != null)) return false
-        if (MoveEffect.SureHit !in move.effects && !rollHit(a, t, move.accuracy)) return false
+        if (MoveEffect.SureHit !in move.effects && !rollHit(a, t, move.accuracy, move.type)) return false
         if (!move.isDamaging) return true
         if (t.diving != null) log += "Sky Bolt strikes ${t.name} mid-dive!"
         val style = if (move.type == Element.NEUTRAL) StrikeStyle.SLASH else StrikeStyle.BOLT
@@ -2206,8 +2216,9 @@ class Battle(
                     weather = fx.weather
                     log += when (fx.weather) {
                         Weather.RAIN -> "It started to rain! Water and Electric moves are stronger, and shocks come easier."
-                        Weather.DROUGHT -> "A drought sets in! Fire and Corrupt moves are stronger, and burns come easier."
-                        Weather.CLEAR -> "The weather cleared."
+                        Weather.DROUGHT -> "A drought sets in! Fire, Corrupt and Earth moves are stronger, and burns come easier."
+                        Weather.SANDSTORM -> "A sandstorm kicks up! Only Earth moves can aim through the sand."
+                        Weather.CLEAR -> "The wind blows the weather away. The skies are clear."
                     }
                 }
                 is MoveEffect.FoeAccuracyDown -> if (rng.nextDouble() < luck(a, fx.chance)) {
@@ -2372,7 +2383,9 @@ class Battle(
         val defStage = d.stageMultiplier(BattleStat.DEFENSE).let { if (pierce) minOf(it, 1.0) else it }
         // Hard Scales: tougher while it has a status.
         val scales = d.rankOf(Trait.HARD_SCALES).takeIf { it > 0 && d.status != null }?.let { 1 + Trait.HARD_SCALES.hardScalesPct(it) / 100.0 } ?: 1.0
-        val def = d.defense * defStage * scales
+        // Poison eats away at its guard.
+        val poisoned = if (d.status == Status.POISON) POISON_DEFENSE else 1.0
+        val def = d.defense * defStage * scales * poisoned
         val typeMult = type.multiplierAgainst(d.types)
         val sameType = if (type != Element.NEUTRAL && type in a.types) SAME_TYPE_BONUS else 1.0
         // Plated hides can't be critically hit.

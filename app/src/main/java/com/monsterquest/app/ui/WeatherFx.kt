@@ -31,7 +31,8 @@ private const val FLASH_SECONDS = 0.35f
  * The battle's weather over its backdrop: in Rain, dark storm clouds roll
  * across the top, rain streaks down and lightning now and then lights the
  * sky; in Drought, a hot haze, a glaring sun and heat shimmer near the
- * ground. Clear weather draws nothing. Held still in screenshot tests, and
+ * ground; in a Sandstorm, a tan haze with billowing dust and grit blowing
+ * sideways. Clear weather draws nothing. Held still in screenshot tests, and
  * lighter (fewer drops, no flashes) on low-end art quality.
  */
 @Composable
@@ -49,6 +50,7 @@ fun WeatherFx(weather: Weather, modifier: Modifier = Modifier) {
         when (weather) {
             Weather.RAIN -> storm(t, reduced, flashes = !still && !reduced)
             Weather.DROUGHT -> drought(t)
+            Weather.SANDSTORM -> sandstorm(t, reduced)
             Weather.CLEAR -> Unit
         }
     }
@@ -162,5 +164,41 @@ private fun DrawScope.drought(t: Float) {
             if (s == 0) p.moveTo(x, y) else p.lineTo(x, y)
         }
         drawPath(p, Color(0xFFFFE2B0).copy(alpha = 0.10f + 0.04f * (7 - i) / 7f), style = Stroke(width = 2f))
+    }
+}
+
+private fun DrawScope.sandstorm(t: Float, reduced: Boolean) {
+    // A thick, dusty sky, heaviest near the ground.
+    drawRect(Brush.verticalGradient(0f to Color(0x66B88A4E), 0.6f to Color(0x80A87A44), 1f to Color(0xAA8C6234)))
+    // Billowing dust clouds rolling across fast.
+    val r = Random(77)
+    repeat(if (reduced) 4 else 7) { i ->
+        val span = size.width * 1.8f
+        val speed = size.width * (0.18f + r.nextFloat() * 0.12f)
+        val x = ((r.nextFloat() * span + t * speed) % span) - size.width * 0.4f
+        val y = size.height * (0.15f + r.nextFloat() * 0.75f)
+        val w = size.width * (0.35f + r.nextFloat() * 0.3f)
+        val h = size.height * (0.06f + r.nextFloat() * 0.05f)
+        val wobble = sin(t * 1.7f + i) * h * 0.2f
+        drawOval(
+            Brush.radialGradient(listOf(Color(0x55D9B47A), Color.Transparent), center = Offset(x + w / 2, y + wobble + h / 2), radius = w / 2),
+            Offset(x, y + wobble), androidx.compose.ui.geometry.Size(w, h),
+        )
+    }
+    // Grit: short streaks blown almost sideways.
+    val grains = if (reduced) 60 else 150
+    repeat(grains) {
+        val near = r.nextFloat()
+        val len = size.width * (0.015f + near * 0.035f)
+        val speed = size.width * (0.8f + near * 1.2f)
+        val travel = size.width + len
+        val x = ((r.nextFloat() * travel + t * speed) % travel) - len
+        val baseY = r.nextFloat() * size.height
+        val y = baseY + sin(t * 3f + baseY) * 6f + (x / size.width) * size.height * 0.04f
+        drawLine(
+            Color(0xFFE8CFA0).copy(alpha = 0.2f + near * 0.35f),
+            Offset(x, y), Offset(x + len, y + len * 0.12f),
+            strokeWidth = 1f + near * 1.8f, cap = StrokeCap.Round,
+        )
     }
 }
