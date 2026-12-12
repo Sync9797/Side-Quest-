@@ -914,8 +914,8 @@ class Battle(
         }
         when (weather) {
             Weather.RAIN -> log += "It's raining: Water and Electric moves are stronger, Fire weaker, and Electric moves shock more often."
-            Weather.DROUGHT -> log += "The heat is fierce: Fire, Corrupt and Earth moves are stronger, Water weaker, and Fire moves burn more often."
-            Weather.SANDSTORM -> log += "A sandstorm rages: every move but Earth moves is less accurate."
+            Weather.DROUGHT -> log += "The heat is fierce: Fire and Earth moves are stronger, Water weaker, and Fire moves burn more often."
+            Weather.SANDSTORM -> log += "A sandstorm rages: Earth and Flight moves are stronger, Gas weaker, and every other move is less accurate."
             Weather.MIASMA -> log += "A miasma hangs in the air: Gas and Corrupt moves are stronger, Earth weaker, and Gas moves poison more often."
             Weather.CLEAR -> {}
         }
@@ -1261,6 +1261,10 @@ class Battle(
         if (c.status == Status.POISON || c.status == Status.BURN || c.status == Status.FROSTBITE) tickStatus(c)
         // Cursed gear gnaws at its owner every turn until the curse is lifted.
         if (c.curseDrainPct > 0 && c.alive) hurt(c, max(1, c.maxHp * c.curseDrainPct / 100), "is drained by a curse")
+        // A howling sandstorm scours anyone who doesn't belong in it.
+        if (c.alive && weather == Weather.SANDSTORM && weatherLevel >= 2 && c.types.none { it in weather.natives }) {
+            hurt(c, max(1, c.maxHp * Weather.SAND_SCOUR_PCT / 100), "is scoured by the sandstorm")
+        }
         // A fierce drought or a thick miasma can burn or poison anyone who doesn't belong in it.
         if (c.alive && c.status == null && weatherLevel >= 2 && (weather == Weather.DROUGHT || weather == Weather.MIASMA) &&
             c.types.none { it in weather.natives } && rng.nextDouble() < Weather.STACK_STATUS_CHANCE
@@ -2109,6 +2113,7 @@ class Battle(
             log += when (w) {
                 Weather.RAIN -> if (weatherLevel == 2) "The rain gets heavier!" else "The rain becomes a downpour!"
                 Weather.DROUGHT -> if (weatherLevel == 2) "The heat gets fiercer!" else "The heat is blistering!"
+                Weather.SANDSTORM -> if (weatherLevel == 2) "The sandstorm howls!" else "The sandstorm is blinding!"
                 else -> if (weatherLevel == 2) "The miasma thickens!" else "The miasma is choking!"
             } + " " + w.levelEffect(weatherLevel)
             return true
@@ -2116,8 +2121,8 @@ class Battle(
         weather = w
         log += when (w) {
             Weather.RAIN -> "It started to rain! Water and Electric moves are stronger, and shocks come easier."
-            Weather.DROUGHT -> "A drought sets in! Fire, Corrupt and Earth moves are stronger, and burns come easier."
-            Weather.SANDSTORM -> "A sandstorm kicks up! Only Earth moves can aim through the sand."
+            Weather.DROUGHT -> "A drought sets in! Fire and Earth moves are stronger, and burns come easier."
+            Weather.SANDSTORM -> "A sandstorm kicks up! Earth and Flight moves are stronger, and only they aim true through the sand."
             Weather.MIASMA -> "A rotten miasma rolls in! Gas and Corrupt moves are stronger, and poison comes easier."
             Weather.CLEAR -> "The wind blows the weather away. The skies are clear."
         }

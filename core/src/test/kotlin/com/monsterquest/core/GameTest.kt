@@ -822,7 +822,7 @@ class GameTest {
         assertEquals(1.25, Weather.RAIN.multiplier(Element.WATER))
         assertEquals(1.25, Weather.RAIN.multiplier(Element.ELECTRIC))
         assertEquals(0.85, Weather.RAIN.multiplier(Element.FIRE))
-        assertEquals(1.25, Weather.DROUGHT.multiplier(Element.CORRUPT))
+        assertEquals(1.25, Weather.DROUGHT.multiplier(Element.EARTH))
         assertEquals(0.85, Weather.DROUGHT.multiplier(Element.WATER))
     }
 

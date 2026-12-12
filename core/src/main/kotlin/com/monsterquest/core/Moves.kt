@@ -14,66 +14,64 @@ enum class Status(val label: String, val captureBonus: Double) {
     FROSTBITE("Frostbitten", 1.2),
 }
 
-enum class Weather(val label: String) {
-    CLEAR("Clear"),
-    /** Water and Electric moves +25%, Fire −15%; Electric moves shock more often. */
-    RAIN("Rain"),
-    /** Fire, Corrupt and Earth moves +25%, Water −15%; Fire moves burn more often. */
-    DROUGHT("Drought"),
-    /** Blowing sand: every move but Earth moves loses accuracy. */
-    SANDSTORM("Sandstorm"),
-    /** A choking, rotten fog: Gas and Corrupt moves +25%, Earth −15%; Gas moves poison more often. */
-    MIASMA("Miasma");
+/**
+ * Battle weather. Each one (but Clear) favors two types (their moves +25%)
+ * and holds one back (−15%), has a twist of its own, and builds up: calling
+ * the same weather again raises it a level, up to [MAX_LEVEL].
+ *
+ * | | Favors | Holds back | Twist | Level 2: outsiders suffer | Level 3 |
+ * |---|---|---|---|---|---|
+ * | Rain | Water, Electric | Fire | Electric moves shock more | 15% less accurate | favored types 1.5x Speed |
+ * | Drought | Fire, Earth | Water | Fire moves burn more | may catch a burn | 〃 |
+ * | Sandstorm | Earth, Flight | Gas | other moves 10% less accurate | scoured 5% HP a turn | 〃 |
+ * | Miasma | Gas, Corrupt | Earth | Gas moves poison more | may be poisoned | 〃 |
+ *
+ * "Outsiders" are fighters of neither favored type (the hero included).
+ */
+enum class Weather(val label: String, val natives: List<Element>, val hindered: Element?) {
+    CLEAR("Clear", emptyList(), null),
+    RAIN("Rain", listOf(Element.WATER, Element.ELECTRIC), Element.FIRE),
+    DROUGHT("Drought", listOf(Element.FIRE, Element.EARTH), Element.WATER),
+    SANDSTORM("Sandstorm", listOf(Element.EARTH, Element.FLIGHT), Element.GAS),
+    MIASMA("Miasma", listOf(Element.GAS, Element.CORRUPT), Element.EARTH);
 
-    /**
-     * Rain, Drought and Miasma build up: calling the same weather again
-     * raises it a level (up to [MAX_LEVEL]), and each level adds an effect.
-     * Level 2: Rain blurs the aim of everyone who isn't Water or Electric; a Drought
-     * can burn anyone who isn't Fire or Earth; a Miasma can poison anyone
-     * who isn't Gas or Corrupt. Level 3: their own types speed up.
-     */
-    val stacks: Boolean get() = this == RAIN || this == DROUGHT || this == MIASMA
-
-    /** The types at home in this weather: spared its level-2 harm and sped up at level 3. */
-    val natives: List<Element>
-        get() = when (this) {
-            RAIN -> listOf(Element.WATER, Element.ELECTRIC)
-            DROUGHT -> listOf(Element.FIRE, Element.EARTH)
-            MIASMA -> listOf(Element.GAS, Element.CORRUPT)
-            else -> emptyList()
-        }
+    /** Every weather but Clear builds up to level 3. */
+    val stacks: Boolean get() = this != CLEAR
 
     /** "Rain", "Rain II", "Rain III". */
     fun label(level: Int): String = label + when (level) { 2 -> " II"; 3 -> " III"; else -> "" }
 
-    /** A move's accuracy factor in this weather: in a Sandstorm only Earth moves see clearly. */
-    fun accuracy(type: Element?): Double = if (this == SANDSTORM && type != Element.EARTH) SAND_ACCURACY else 1.0
+    /** A move's accuracy factor in this weather: in a Sandstorm only Earth and Flight moves see clearly. */
+    fun accuracy(type: Element?): Double = if (this == SANDSTORM && type !in natives) SAND_ACCURACY else 1.0
 
-    /** What this weather does, for the battle log and Help. */
+    private val favoredText: String get() = natives.joinToString(" and ") { it.label }
+
+    /** What this weather does at level 1, for the battle log and Help. */
     val effect: String
-        get() = when (this) {
-            CLEAR -> "Clear skies."
-            RAIN -> "Water and Electric moves +25%, Fire −15%, and Electric moves shock more often."
-            DROUGHT -> "Fire, Corrupt and Earth moves +25%, Water −15%, and Fire moves burn more often."
-            SANDSTORM -> "Every move but Earth moves is ${100 - (SAND_ACCURACY * 100).toInt()}% less accurate."
-            MIASMA -> "Gas and Corrupt moves +25%, Earth −15%, and Gas moves poison more often."
+        get() = if (this == CLEAR) "Clear skies." else "$favoredText moves +25%, ${hindered?.label} −15%, and " + when (this) {
+            RAIN -> "Electric moves shock more often."
+            DROUGHT -> "Fire moves burn more often."
+            SANDSTORM -> "every other move is ${100 - (SAND_ACCURACY * 100).toInt()}% less accurate."
+            else -> "Gas moves poison more often."
         }
 
     /** What this weather adds at [level] (2 or 3), or null if nothing. */
     fun levelEffect(level: Int): String? = when {
         !stacks || level < 2 -> null
-        level == 2 -> when (this) {
-            RAIN -> "Everyone who isn't Water or Electric is ${100 - (RAIN_ACCURACY * 100).toInt()}% less accurate."
-            DROUGHT -> "Anyone who isn't Fire or Earth may be burned by the heat each turn."
-            else -> "Anyone who isn't Gas or Corrupt may be poisoned by the fumes each turn."
+        level == 2 -> "Anyone who isn't ${natives.joinToString(" or ") { it.label }} " + when (this) {
+            RAIN -> "is ${100 - (RAIN_ACCURACY * 100).toInt()}% less accurate."
+            DROUGHT -> "may be burned by the heat each turn."
+            SANDSTORM -> "is scoured for $SAND_SCOUR_PCT% of their HP each turn."
+            else -> "may be poisoned by the fumes each turn."
         }
-        else -> "${natives.joinToString(" and ") { it.label }} monsters move ${STACK_SPEED}x as fast."
+        else -> "$favoredText monsters move ${STACK_SPEED}x as fast."
     }
 
     /**
      * A move's chance to inflict [status]: Electric moves shock
-     * [STATUS_BOOST]x as often in Rain (it carries the charge), and Fire
-     * moves burn [STATUS_BOOST]x as often in a Drought (everything is tinder).
+     * [STATUS_BOOST]x as often in Rain (it carries the charge), Fire moves
+     * burn more in a Drought (everything is tinder), Gas moves poison more
+     * in a Miasma.
      */
     fun statusChance(type: Element, status: Status, chance: Double): Double {
         val boosted = (this == RAIN && type == Element.ELECTRIC && status == Status.SHOCK) ||
@@ -83,38 +81,28 @@ enum class Weather(val label: String) {
     }
 
     companion object {
-        /** How much likelier shocks in Rain and burns in a Drought are. */
+        /** How much likelier shocks in Rain, burns in a Drought and poison in a Miasma are. */
         const val STATUS_BOOST = 1.5
-        /** Non-Earth moves' accuracy in a Sandstorm. */
-        const val SAND_ACCURACY = 0.8
-        /** How high Rain, Drought and Miasma can build. */
+        /** Moves that aren't Earth or Flight: their accuracy in a Sandstorm. */
+        const val SAND_ACCURACY = 0.9
+        /** How high a weather can build. */
         const val MAX_LEVEL = 3
-        /** Rain level 2: the accuracy of fighters who aren't Water. */
+        /** Rain level 2: the accuracy of fighters who aren't Water or Electric. */
         const val RAIN_ACCURACY = 0.85
         /** Drought / Miasma level 2: each turn, the chance an outsider is burned / poisoned. */
         const val STACK_STATUS_CHANCE = 0.1
+        /** Sandstorm level 2: outsiders lose this share of max HP each turn. */
+        const val SAND_SCOUR_PCT = 5
         /** Level 3: the weather's own types move this much faster. */
         const val STACK_SPEED = 1.5
+        const val FAVORED = 1.25
+        const val HINDERED = 0.85
     }
 
-    fun multiplier(type: Element): Double = when (this) {
-        CLEAR -> 1.0
-        RAIN -> when (type) {
-            Element.WATER, Element.ELECTRIC -> 1.25
-            Element.FIRE -> 0.85
-            else -> 1.0
-        }
-        DROUGHT -> when (type) {
-            Element.FIRE, Element.CORRUPT, Element.EARTH -> 1.25
-            Element.WATER -> 0.85
-            else -> 1.0
-        }
-        SANDSTORM -> 1.0
-        MIASMA -> when (type) {
-            Element.GAS, Element.CORRUPT -> 1.25
-            Element.EARTH -> 0.85
-            else -> 1.0
-        }
+    fun multiplier(type: Element): Double = when (type) {
+        in natives -> FAVORED
+        hindered -> HINDERED
+        else -> 1.0
     }
 }
 
@@ -329,7 +317,7 @@ object Moves {
         m("ember_fang", "Ember Fang", Element.FIRE, 65, 95, "10% chance to burn, 10% chance the foe loses its next turn.", MoveEffect.Inflict(Status.BURN, 0.1, 4, 4), MoveEffect.Flinch(0.1)),
         m("fire_wave", "Fire Wave", Element.FIRE, 60, desc = "Scorches for 5 damage a turn for 5 turns.", fx = *arrayOf(MoveEffect.Scorch(5, 5))),
         m("solar_flare", "Solar Flare", Element.FIRE, 0, desc = "Blinding light: the foe's next move may miss.", fx = *arrayOf(MoveEffect.FoeAccuracyDown(1.0))),
-        m("drought", "Drought", Element.FIRE, 0, desc = "Brings a drought. Fire, Corrupt and Earth +25%, Water −15%. Use it again to make it fiercer.", fx = *arrayOf(MoveEffect.SetWeather(Weather.DROUGHT, 1.0))),
+        m("drought", "Drought", Element.FIRE, 0, desc = "Brings a drought. Fire and Earth +25%, Water −15%. Use it again to make it fiercer.", fx = *arrayOf(MoveEffect.SetWeather(Weather.DROUGHT, 1.0))),
         m("fire_storm", "Fire Storm", Element.FIRE, 100, 90, "A raging firestorm that sweeps every foe. 10% chance to burn each.", MoveEffect.HitsAllFoes, MoveEffect.Inflict(Status.BURN, 0.1, 4, 4)),
         m("blast_burn", "Inferno Blast", Element.FIRE, 150, 90, "Huge damage, but the user must rest next turn.", MoveEffect.Recharge),
         m("blazing_dash", "Blazing Dash", Element.FIRE, 50, desc = "Cloaked in flame: raises the user's Speed.", fx = *arrayOf(MoveEffect.RaiseSelf(listOf(BattleStat.SPEED), 1))),
@@ -430,7 +418,7 @@ object Moves {
         m("jagged_edge", "Jagged Edge", Element.EARTH, 100, 80, "Jagged stones: high critical-hit chance.", MoveEffect.HighCrit),
         m("miasma_call", "Miasma", Element.GAS, 0, desc = "Breathes out a rotten fog. Gas and Corrupt +25%, Earth −15%. Use it again to thicken it.", fx = *arrayOf(MoveEffect.SetWeather(Weather.MIASMA, 1.0))),
         m("dread_fog", "Dread Fog", Element.CORRUPT, 65, 95, "A choking black fog. 30% chance to bring a Miasma (or thicken one).", MoveEffect.SetWeather(Weather.MIASMA, 0.3)),
-        m("sand_squall", "Sandstorm", Element.EARTH, 0, desc = "Whips up a sandstorm: every move but Earth moves is 20% less accurate.", fx = *arrayOf(MoveEffect.SetWeather(Weather.SANDSTORM, 1.0))),
+        m("sand_squall", "Sandstorm", Element.EARTH, 0, desc = "Whips up a sandstorm. Earth and Flight +25%, Gas −15%, other moves less accurate. Use it again to make it fiercer.", fx = *arrayOf(MoveEffect.SetWeather(Weather.SANDSTORM, 1.0))),
         m("dust_devil", "Dust Devil", Element.EARTH, 65, 95, "A spinning column of grit. 30% chance to whip up a sandstorm.", MoveEffect.SetWeather(Weather.SANDSTORM, 0.3)),
         m("smack_down", "Knockdown", Element.EARTH, 65, desc = "Hurls a rock that reaches fliers. Against a hovering foe: 85 power, and it's knocked down so Earth moves hit it for the rest of the battle.", fx = *arrayOf(MoveEffect.SmackDown(85))),
 

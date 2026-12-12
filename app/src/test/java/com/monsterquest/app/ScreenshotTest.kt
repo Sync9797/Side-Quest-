@@ -403,7 +403,7 @@ abstract class ScreenshotBase(private val device: String) {
         val v = vm()
         v.hunt()
         v.chooseLead(null)
-        val b = v.battle!!.copy(weather = com.monsterquest.core.Weather.SANDSTORM)
+        val b = v.battle!!.copy(weather = com.monsterquest.core.Weather.SANDSTORM, weatherLevel = 2)
         shot("07e_battle_sandstorm") { com.monsterquest.app.ui.BattleScreen(b, onAction = {}, onClose = {}) }
     }
 

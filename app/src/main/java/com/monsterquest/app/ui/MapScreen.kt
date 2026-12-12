@@ -584,7 +584,7 @@ private fun WeatherDialog(vm: GameViewModel, now: Long, onDismiss: () -> Unit) {
                     }
                     when (w.kind.battle) {
                         com.monsterquest.core.Weather.RAIN -> Text("Battles start in Rain: Water and Electric moves +25%, Fire −15%, and Electric moves shock 1.5x as often.", fontSize = 13.sp)
-                        com.monsterquest.core.Weather.DROUGHT -> Text("Battles start in a Drought: Fire, Corrupt and Earth moves +25%, Water −15%, and Fire moves burn 1.5x as often.", fontSize = 13.sp)
+                        com.monsterquest.core.Weather.DROUGHT -> Text("Battles start in a Drought: Fire and Earth moves +25%, Water −15%, and Fire moves burn 1.5x as often.", fontSize = 13.sp)
                         com.monsterquest.core.Weather.SANDSTORM, com.monsterquest.core.Weather.MIASMA, com.monsterquest.core.Weather.CLEAR -> {}
                     }
                 }

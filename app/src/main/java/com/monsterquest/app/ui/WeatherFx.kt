@@ -32,8 +32,8 @@ private const val FLASH_SECONDS = 0.35f
  * across the top, rain streaks down and lightning now and then lights the
  * sky; in Drought, a hot haze, a glaring sun and heat shimmer near the
  * ground; in a Sandstorm, a tan haze with billowing dust and grit blowing
- * sideways; in a Miasma, a sickly fog with bubbles rising. Rain, Drought
- * and Miasma grow heavier at each level. Clear weather draws nothing. Held still in screenshot tests, and
+ * sideways; in a Miasma, a sickly fog with bubbles rising. Rain, Drought,
+ * Sandstorm and Miasma grow heavier at each level. Clear weather draws nothing. Held still in screenshot tests, and
  * lighter (fewer drops, no flashes) on low-end art quality.
  */
 @Composable
@@ -51,7 +51,7 @@ fun WeatherFx(weather: Weather, modifier: Modifier = Modifier, level: Int = 1) {
         when (weather) {
             Weather.RAIN -> storm(t, reduced, flashes = !still && !reduced, level = level)
             Weather.DROUGHT -> drought(t, level)
-            Weather.SANDSTORM -> sandstorm(t, reduced)
+            Weather.SANDSTORM -> sandstorm(t, reduced, level)
             Weather.MIASMA -> miasma(t, reduced, level)
             Weather.CLEAR -> Unit
         }
@@ -172,12 +172,13 @@ private fun DrawScope.drought(t: Float, level: Int = 1) {
     }
 }
 
-private fun DrawScope.sandstorm(t: Float, reduced: Boolean) {
+private fun DrawScope.sandstorm(t: Float, reduced: Boolean, level: Int = 1) {
     // A thick, dusty sky, heaviest near the ground.
     drawRect(Brush.verticalGradient(0f to Color(0x66B88A4E), 0.6f to Color(0x80A87A44), 1f to Color(0xAA8C6234)))
+    if (level >= 2) drawRect(Color(0xFF9A6A30).copy(alpha = 0.1f * (level - 1)))
     // Billowing dust clouds rolling across fast.
     val r = Random(77)
-    repeat(if (reduced) 4 else 7) { i ->
+    repeat((if (reduced) 4 else 7) + level) { i ->
         val span = size.width * 1.8f
         val speed = size.width * (0.18f + r.nextFloat() * 0.12f)
         val x = ((r.nextFloat() * span + t * speed) % span) - size.width * 0.4f
@@ -191,7 +192,7 @@ private fun DrawScope.sandstorm(t: Float, reduced: Boolean) {
         )
     }
     // Grit: short streaks blown almost sideways.
-    val grains = if (reduced) 60 else 150
+    val grains = (if (reduced) 60 else 150) * (2 + level) / 3
     repeat(grains) {
         val near = r.nextFloat()
         val len = size.width * (0.015f + near * 0.035f)

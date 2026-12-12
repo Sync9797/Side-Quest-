@@ -13,9 +13,19 @@ class WeatherMovesTest {
         assertEquals(Weather.SAND_ACCURACY, Weather.SANDSTORM.accuracy(Element.FIRE))
         assertEquals(Weather.SAND_ACCURACY, Weather.SANDSTORM.accuracy(null))
         assertEquals(1.0, Weather.SANDSTORM.accuracy(Element.EARTH))
+        assertEquals(1.0, Weather.SANDSTORM.accuracy(Element.FLIGHT))
         assertEquals(1.0, Weather.RAIN.accuracy(Element.FIRE))
         assertEquals(1.25, Weather.DROUGHT.multiplier(Element.EARTH))
-        assertEquals(1.0, Weather.SANDSTORM.multiplier(Element.EARTH))
+        assertEquals(1.25, Weather.SANDSTORM.multiplier(Element.EARTH))
+        assertEquals(1.25, Weather.SANDSTORM.multiplier(Element.FLIGHT))
+        assertEquals(0.85, Weather.SANDSTORM.multiplier(Element.GAS))
+        // Every weather favors exactly two types and holds back one.
+        for (w in Weather.entries.filter { it != Weather.CLEAR }) {
+            assertEquals(2, Element.entries.count { w.multiplier(it) > 1.0 }, w.name)
+            assertEquals(1, Element.entries.count { w.multiplier(it) < 1.0 }, w.name)
+            assertTrue(w.stacks)
+        }
+        assertEquals(1.0, Weather.DROUGHT.multiplier(Element.CORRUPT))
         assertEquals(Weather.SANDSTORM, Moves.get("sand_squall").effects.filterIsInstance<MoveEffect.SetWeather>().single().weather)
         assertEquals("Gust", Moves.get("clearing_gust").name)
         assertTrue(Moves.learnsets.getValue(Element.EARTH).any { it.second == "sand_squall" })
@@ -96,8 +106,8 @@ class WeatherMovesTest {
         useUntil(g, "clearing_gust") { g.weather == Weather.CLEAR }
         assertEquals(1, g.weatherLevel)
 
-        assertTrue(Weather.RAIN.stacks && Weather.DROUGHT.stacks && Weather.MIASMA.stacks)
-        assertTrue(!Weather.SANDSTORM.stacks)
+        assertTrue(!Weather.CLEAR.stacks)
+        assertTrue(Weather.SANDSTORM.levelEffect(2)!!.contains("scoured"))
         assertEquals(listOf(Element.FIRE, Element.EARTH), Weather.DROUGHT.natives)
         assertEquals(listOf(Element.WATER, Element.ELECTRIC), Weather.RAIN.natives)
         assertTrue(Weather.RAIN.levelEffect(2)!!.contains("Water or Electric"))
@@ -130,5 +140,22 @@ class WeatherMovesTest {
         }
         assertTrue(built)
         assertTrue(burned)
+    }
+
+    @Test fun howlingSandstormScoursOutsiders() {
+        val me = Monster.create(Bestiary.get("terraursa"), 30, rng).copy(moves = listOf("sand_squall"))
+        val foe = Monster.create(Bestiary.get("goopling"), 30, rng)
+        val b = Battle(Hero(level = 30), listOf(me), foe, EncounterType.WILD, emptyMap(), false, rng = Random(4), fullTeam = true, startWeather = Weather.SANDSTORM)
+        var guard = 0
+        while (b.outcome == BattleOutcome.ONGOING && guard++ < 40 && b.log.none { "scoured by the sandstorm" in it }) {
+            b.allies.forEach { it.hp = it.maxHp }
+            b.enemies.forEach { it.hp = it.maxHp }
+            val cur = b.current ?: break
+            b.step(if (cur.isHero) BattleAction.Defend else BattleAction.UseMove("sand_squall"))
+        }
+        assertTrue(b.weatherLevel >= 2)
+        assertTrue(b.log.any { "scoured by the sandstorm" in it })
+        // The Earth monster itself is never scoured.
+        assertTrue(b.log.none { "${me.species.name} is scoured" in it })
     }
 }
