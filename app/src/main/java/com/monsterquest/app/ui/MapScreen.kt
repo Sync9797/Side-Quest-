@@ -478,7 +478,7 @@ fun MapScreen(vm: GameViewModel) {
     }
     AdaptivePanes(
         // Unfolded: the quest list docked on the left, the map on the right.
-        firstWeight = 0.4f,
+        firstWeight = 0.45f,
         // A phone: the map, with the quest sheet over its bottom edge.
         compact = { mapPane(true) { MapQuestSheet(vm, now, nearbyList) { sheetPx = it } } },
         first = {
