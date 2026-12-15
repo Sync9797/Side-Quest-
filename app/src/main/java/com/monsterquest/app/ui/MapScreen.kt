@@ -806,7 +806,7 @@ internal fun WalkHereButton(vm: GameViewModel, lat: Double, lon: Double, label: 
             .testTag("route_choice"),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text("How do you want to get there?", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text("How do you want to get there?", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
         Button(onClick = { asking = false; vm.walkTo(lat, lon, label) }, modifier = Modifier.fillMaxWidth()) {
             GIcon(GameIcon.WALK, Modifier.size(16.dp), MaterialTheme.colorScheme.onPrimary)
             Spacer(Modifier.width(6.dp))
