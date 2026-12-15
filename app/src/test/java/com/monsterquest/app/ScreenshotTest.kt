@@ -1838,9 +1838,15 @@ abstract class ScreenshotBase(private val device: String) {
         v.debugUpdate(u)
         shot("46b_update") { AppRoot(v, Tab.QUESTS) }
         rule.onNodeWithText("Update").assertExists()
+        // Mid-download: a progress bar instead of the buttons. (Dialogs open in their own
+        // window, which the screenshot of the screen doesn't include, so this checks the text.)
         v.debugUpdate(u, downloading = 42)
-        capture("46c_update_downloading", 300)
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(300)
+        rule.waitForIdle()
         rule.onNodeWithText("Downloading... 42%").assertExists()
+        rule.onNodeWithText("Later").assertDoesNotExist()
     }
 
     /** After an update: what changed, once. */
