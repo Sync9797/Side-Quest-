@@ -263,6 +263,6 @@ fun MapQuestPanel(vm: GameViewModel, now: Long, top: @Composable () -> Unit, nea
         Box(Modifier.weight(1f)) {
             if (tab == 1) nearby() else FullQuestList(vm, now, lists, e, showTrail = false)
         }
-        if (tab == 1) bottom()
+        bottom()
     }
 }

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -179,7 +180,9 @@ abstract class ScreenshotBase(private val device: String) {
         // The top: quests left today with its bar, and the health strip.
         rule.onNodeWithTag("today_heading").assertExists()
         rule.onNodeWithTag("health_strip").assertExists()
+        rule.onNodeWithTag("today_list").performScrollToNode(androidx.compose.ui.test.hasText("MOST PRESSING"))
         rule.onNodeWithText("MOST PRESSING").assertExists()
+        rule.onNodeWithTag("today_list").performScrollToIndex(0)
         // Due within the hour: the to-do in 20 minutes and the dentist in an hour.
         rule.onNodeWithText("2 quests due within the hour").assertExists()
         // Under the list: Add, Calendar and Sync, and today's quest reward allowance.
@@ -312,6 +315,7 @@ abstract class ScreenshotBase(private val device: String) {
         rule.onNodeWithTag("mirror").assertExists()
         rule.onNodeWithTag("back").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        rule.mainClock.advanceTimeBy(300)
         rule.waitForIdle()
         rule.onNodeWithTag("party_hero").assertExists()
     }
@@ -335,6 +339,8 @@ abstract class ScreenshotBase(private val device: String) {
         }
         val gold = v.state.gold
         rule.onAllNodesWithTag("trail_claim")[0].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        rule.mainClock.advanceTimeBy(300)
         rule.waitForIdle()
         check(v.state.gold == gold + 60) { "two trail stops pay 60 gold" }
         check(rule.onAllNodesWithTag("trail_claim").fetchSemanticsNodes().isEmpty())
@@ -357,7 +363,7 @@ abstract class ScreenshotBase(private val device: String) {
         rule.onNodeWithTag("food-banner").assertExists()
         rule.onNodeWithText("Gourmet Fresh Fish is out").assertExists()
         rule.onNodeWithText("Turn on the battery saver and walk to draw them").assertExists()
-        rule.onNodeWithText(" left", substring = true).assertExists()
+        rule.onNode(androidx.compose.ui.test.hasTestTag("food-banner") and androidx.compose.ui.test.hasText(" left", substring = true)).assertExists()
     }
 
     /** Real rain on the map: a badge that says so, and what it brings out. */
@@ -1242,7 +1248,8 @@ abstract class ScreenshotBase(private val device: String) {
         rule.onNodeWithText("Steps").assertExists()
         rule.onNodeWithText("+1,240 (3 levels)").assertExists()
         rule.onNodeWithText("380 gold, 5 items, 1 gear").assertExists()
-        rule.onNodeWithText("7h 25m").assertExists()
+        // In the recap (and on Today's health strip behind it).
+        check(rule.onAllNodesWithText("7h 25m").fetchSemanticsNodes().isNotEmpty())
         rule.onNodeWithText("Let's go").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         rule.mainClock.advanceTimeBy(300)
         rule.waitForIdle()
@@ -1835,7 +1842,9 @@ abstract class ScreenshotBase(private val device: String) {
     @Test fun focusFolds() {
         val v = vm()
         shot("67_focus_open", advanceMs = 300) { AppRoot(v, Tab.QUESTS) }
-        // Click without scrolling: on the cover screen the card sits in a list item taller than the screen.
+        // The card is below the quest list on a phone: bring its list item into view, then click
+        // through semantics (on the cover screen that item is taller than the screen).
+        if (app.resources.configuration.screenWidthDp < 600) rule.onNodeWithTag("today_list").performScrollToNode(androidx.compose.ui.test.hasTestTag("focus-header"))
         rule.onNodeWithTag("focus-header").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         capture("67b_focus_folded", 600)
         org.junit.Assert.assertFalse(v.state.settings.focusOpen)
