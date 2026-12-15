@@ -44,6 +44,16 @@ Ideas for later. None of these are planned yet.
   (a soft color on the map) and gives a small trader discount there.
 - **Roaming legend:** one strong monster wanders the city each week, moving
   daily; shrines give clues to where it is.
+- **Game-styled map (like the Quest Log + Atlas mockup):** keep the real
+  OpenFreeMap streets and buildings (walking routes and quieter-street routing
+  depend on them), but restyle them with our own MapLibre style so the map
+  looks drawn for the game instead of a stock street map: soft land and park
+  colours from the app's palette, water in a muted blue, roads as light lines
+  with only main roads labelled, fewer shop and street labels, and an optional
+  faint contour texture for a topographic feel. Light and dark versions, with
+  the current styles kept as a "Street" choice in Settings. The mockup is
+  board 7 on the redesign canvas
+  (https://claude.ai/artifact/RK22TMu42698yvibGbX19g).
 
 ## Social and polish
 
