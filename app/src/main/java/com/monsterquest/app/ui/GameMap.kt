@@ -109,7 +109,7 @@ class GameMap internal constructor(val fake: Boolean) {
         val world = 512.0 * 2.0.pow(fakeZoom) * density
         val (cx, cy) = mercator(fakeCenter.latitude, fakeCenter.longitude, world)
         val (x, y) = mercator(lat, lon, world)
-        return Offset((x - cx + widthPx / 2.0).toFloat(), (y - cy + heightPx / 2.0).toFloat())
+        return Offset((x - cx + (widthPx - insetRightPx) / 2.0).toFloat(), (y - cy + (heightPx - insetBottomPx) / 2.0).toFloat())
     }
 
     val zoom: Double get() = map?.cameraPosition?.zoom ?: fakeZoom
@@ -148,7 +148,28 @@ class GameMap internal constructor(val fake: Boolean) {
      */
     private fun framed(b: CameraPosition.Builder, zoom: Double): CameraPosition.Builder {
         val h = (view?.height ?: heightPx).toDouble()
-        return b.zoom(zoom).tilt(tiltFor(zoom)).padding(0.0, h * lookAhead(zoom), 0.0, 0.0)
+        val w = (view?.width ?: widthPx).toDouble()
+        // The quest sheet or panel covers part of the map: centre on what's left.
+        val bottom = minOf(insetBottomPx.toDouble(), h * 0.5)
+        val right = minOf(insetRightPx.toDouble(), w * 0.6)
+        val top = minOf(h * lookAhead(zoom), (h - bottom) * 0.6)
+        return b.zoom(zoom).tilt(tiltFor(zoom)).padding(0.0, top, right, bottom)
+    }
+
+    /** How much of the map the quest sheet (bottom) or the floating panel (right) covers, in pixels. */
+    var insetRightPx = 0
+        private set
+    var insetBottomPx = 0
+        private set
+
+    /** The quest sheet or panel moved: keep the hero in the middle of the part you can see. */
+    fun setInsets(rightPx: Int, bottomPx: Int) {
+        if (rightPx == insetRightPx && bottomPx == insetBottomPx) return
+        insetRightPx = rightPx
+        insetBottomPx = bottomPx
+        val m = map
+        if (m == null) { tick++; return }
+        m.animateCamera(CameraUpdateFactory.newCameraPosition(framed(CameraPosition.Builder(m.cameraPosition), m.cameraPosition.zoom).build()), 250)
     }
 
     /** One level in, smoothly (a double-tap). */
@@ -492,7 +513,7 @@ fun GameMapView(gm: GameMap, modifier: Modifier = Modifier, onUserTurn: () -> Un
                     val startZoom = gm.zoom
                     var prev = down.position
                     // Turning pivots around the hero, who stands lower on screen when zoomed in.
-                    val center = Offset(size.width / 2f, size.height * (0.5f + GameMap.lookAhead(gm.zoom).toFloat() / 2f))
+                    val center = Offset((size.width - gm.insetRightPx) / 2f, size.height * (0.5f + GameMap.lookAhead(gm.zoom).toFloat() / 2f) - gm.insetBottomPx / 2f)
                     if (second) down.consume()
                     while (true) {
                         val ev = awaitPointerEvent(PointerEventPass.Initial)

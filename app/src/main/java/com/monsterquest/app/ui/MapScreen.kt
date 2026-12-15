@@ -139,16 +139,24 @@ internal fun hasLocationPermission(context: Context) =
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun MapScreen(vm: GameViewModel) {
+fun MapScreen(
+    vm: GameViewModel,
+    sheet: TodaySheetState,
+    /** The Today sheet, drawn over the map: given the Nearby list and the place counts once the map has them. */
+    sheetContent: @Composable (nearby: (@Composable () -> Unit)?, counts: (@Composable (Modifier) -> Unit)?) -> Unit,
+) {
     val context = LocalContext.current
     var granted by remember { mutableStateOf(hasLocationPermission(context)) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         granted = result.values.any { it }
     }
 
+    val coverBottom = with(androidx.compose.ui.platform.LocalDensity.current) { sheet.coverBottomPx.toDp() }
+    val coverRight = with(androidx.compose.ui.platform.LocalDensity.current) { sheet.coverRightPx.toDp() }
     if (!granted) {
+        Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.fillMaxSize().padding(24.dp),
+            Modifier.fillMaxSize().padding(bottom = coverBottom, end = coverRight).padding(24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -165,13 +173,17 @@ fun MapScreen(vm: GameViewModel) {
                 launcher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
             }) { Text("Enable location") }
         }
+        sheetContent(null, null)
+        }
         return
     }
 
-    TrackLocation(context, vm.state.settings.batterySaverGps || vm.batterySaver, vm::onLocation)
-    // Secret walking encounters only happen while the map is open.
+    // The full Today page covers the map: location pauses then (unless the battery saver walk is on).
+    val hidden = sheet.level == SheetLevel.FULL
+    if (!hidden || vm.batterySaver) TrackLocation(context, vm.state.settings.batterySaverGps || vm.batterySaver, vm::onLocation)
+    // Secret walking encounters only happen while the map is showing.
+    LaunchedEffect(hidden) { vm.mapVisible = !hidden }
     DisposableEffect(Unit) {
-        vm.mapVisible = true
         onDispose { vm.mapVisible = false }
     }
 
@@ -326,13 +338,9 @@ fun MapScreen(vm: GameViewModel) {
         com.monsterquest.core.Foods.active(vm.state, now)?.let { food -> FoodBanner(vm, food, mod) }
     }
 
-    // Phones show the place counts over the map; big screens show them under the Nearby list.
-    // How tall the phone's quest sheet is, so a card on the map can sit just above it.
-    var sheetPx by remember { mutableStateOf(0) }
-    val sheetDp = with(androidx.compose.ui.platform.LocalDensity.current) { sheetPx.toDp() }
-    val mapPane: @Composable (Boolean, @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) -> Unit = { showTracker, overlay ->
-        Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+    // The place counts sit at the top of the sheet's Nearby list; cards on the map stay clear of the sheet.
+    val mapPane: @Composable () -> Unit = {
+            Box(Modifier.fillMaxSize().clipToBounds()) {
                 val sprites = buildList {
                     shrines.forEach { sh ->
                         val cooling = GameEngine.shrineCooldownLeft(vm.state, sh, now) > 0
@@ -407,18 +415,34 @@ fun MapScreen(vm: GameViewModel) {
                     risen?.let { RisenShrineFx(gameMap, it) }
                     MapSprites(gameMap, sprites)
                 }
-                // On a phone the compass (with any food below it) and the weather sit on the map;
-                // on a foldable they move beside it, above Nearby.
-                if (showTracker) {
-                    Column(Modifier.align(Alignment.TopEnd).padding(10.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MapCompass(gameMap, followHeading, onCompass)
-                        weatherBadge(Modifier)
-                        foodBadge(Modifier)
-                    }
+                // The compass (with any food below it) and the weather, at the top right of the visible map.
+                Column(Modifier.align(Alignment.TopEnd).padding(end = coverRight).padding(10.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MapCompass(gameMap, followHeading, onCompass)
+                    weatherBadge(Modifier)
+                    foodBadge(Modifier)
                 }
-                overlay()
-                focus?.let { f -> FocusCard(vm, f, Modifier.align(Alignment.BottomCenter).padding(bottom = if (showTracker) sheetDp else 0.dp)) { focus = null } }
-                vm.walkRoute?.let { r -> RouteCard(vm, r, Modifier.align(Alignment.TopStart).padding(end = 64.dp)) }
+                focus?.let { f -> FocusCard(vm, f, Modifier.align(Alignment.BottomCenter).padding(bottom = coverBottom, end = coverRight)) { focus = null } }
+                vm.walkRoute?.let { r -> RouteCard(vm, r, Modifier.align(Alignment.TopStart).padding(end = 64.dp + coverRight)) }
+                if (!following) {
+                    OutlinedButton(
+                        onClick = {
+                            following = true
+                            loc?.let { gameMap.animateTo(it.first, it.second) }
+                        },
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = coverBottom + 8.dp, end = coverRight + 10.dp),
+                        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface),
+                    ) { IconText(GameIcon.PIN, "Back to me") }
+                }
+                Text(
+                    "© OpenFreeMap © OpenMapTiles © OpenStreetMap contributors",
+                    fontSize = 9.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(bottom = coverBottom + 2.dp, start = 8.dp)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
+                        .padding(horizontal = 4.dp, vertical = 1.dp),
+                )
                 if (loc == null) {
                     Text(
                         "Finding your location…",
@@ -427,30 +451,11 @@ fun MapScreen(vm: GameViewModel) {
                     )
                 }
             }
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (showTracker) placeCounts(Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
-                if (!following) {
-                    Column(horizontalAlignment = Alignment.End) {
-                        OutlinedButton(onClick = {
-                            following = true
-                            loc?.let { gameMap.animateTo(it.first, it.second) }
-                        }) { IconText(GameIcon.PIN, "Back to me") }
-                    }
-                }
-            }
-            Text(
-                "© OpenFreeMap © OpenMapTiles © OpenStreetMap contributors",
-                fontSize = 9.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 12.dp, bottom = 2.dp),
-            )
-        }
     }
 
     fun focusOn(f: MapFocus) {
+        // Picked from Nearby on the full page: lower the sheet so the map shows it.
+        if (sheet.level == SheetLevel.FULL) sheet.level = SheetLevel.MIDDLE
         focus = f
         following = false
         gameMap.animateTo(f.lat, f.lon)
@@ -486,34 +491,14 @@ fun MapScreen(vm: GameViewModel) {
             },
         )
     }
-    AdaptivePanes(
-        // Unfolded: the quest list docked on the left, the map on the right.
-        // Half and half in landscape; 45/55 in portrait, where the map needs the room.
-        firstWeight = if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) 0.5f else 0.45f,
-        // A phone: the map, with the quest sheet over its bottom edge.
-        compact = { mapPane(true) { MapQuestSheet(vm, now, nearbyList) { sheetPx = it } } },
-        first = {
-            MapQuestPanel(
-                vm, now,
-                top = {
-                    // The compass, food and weather sit above the list, beside the map.
-                    Row(
-                        Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        MapCompass(gameMap, followHeading, onCompass)
-                        foodBadge(Modifier)
-                        Spacer(Modifier.weight(1f))
-                        weatherBadge(Modifier)
-                    }
-                },
-                nearby = nearbyList,
-                bottom = { placeCounts(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp)) },
-            )
-        },
-        second = { mapPane(false) {} },
-    )
+    // The sheet or panel covers part of the map: centre the hero on what's left.
+    LaunchedEffect(sheet.coverRightPx, sheet.coverBottomPx, hidden) {
+        if (!hidden) gameMap.setInsets(sheet.coverRightPx, sheet.coverBottomPx)
+    }
+    Box(Modifier.fillMaxSize()) {
+        mapPane()
+        sheetContent(nearbyList, placeCounts)
+    }
 
     when (val p = pick) {
         is MapPick.ShrinePick -> ShrineDialog(vm, p.shrine, now) { pick = null }

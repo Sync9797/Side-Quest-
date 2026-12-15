@@ -321,30 +321,61 @@ abstract class ScreenshotBase(private val device: String) {
         rule.onNodeWithTag("party_hero").assertExists()
     }
 
-    /** The map's quest sheet: today's trail with a reward to claim, the top three quests, then the whole list. */
+    private fun settle(ms: Long = 400) {
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        rule.mainClock.advanceTimeBy(ms)
+        rule.waitForIdle()
+    }
+
+    /**
+     * The Today sheet over the map: in the middle with today's trail (a reward
+     * to claim) and the top three quests; Back shrinks it to the progress bar;
+     * then all the way up it's the whole Today page.
+     */
     @Test fun mapQuestSheet() {
         shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
         val base = sampleState()
         val v = vm(base.copy(stepsToday = 5_600, stepsDay = java.time.LocalDate.now().toEpochDay()))
         v.debugSetLocation(40.7580, -73.9855, World.proceduralShrines(40.7580, -73.9855))
         shot("06d_map_sheet") { AppRoot(v, Tab.MAP) }
-        if (app.resources.configuration.screenWidthDp < 600) {
-            rule.onNodeWithTag("quest_sheet").assertExists()
-            rule.onNodeWithText("Show all ▴").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
-            rule.waitForIdle()
-            capture("06e_map_sheet_open", 600)
-            rule.onNodeWithText("MOST PRESSING").assertExists()
-        } else {
-            rule.onNodeWithTag("quest_panel").assertExists()
-        }
+        val phone = rule.onAllNodesWithTag("quest_sheet").fetchSemanticsNodes().isNotEmpty()
+        if (!phone) rule.onNodeWithTag("quest_panel").assertExists()
         val gold = v.state.gold
         rule.onAllNodesWithTag("trail_claim")[0].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
-        rule.mainClock.advanceTimeBy(300)
-        rule.waitForIdle()
+        settle(300)
         check(v.state.gold == gold + 60) { "two trail stops pay 60 gold" }
         check(rule.onAllNodesWithTag("trail_claim").fetchSemanticsNodes().isEmpty())
+        // Back lowers the sheet to today's progress bar: the whole map shows.
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        settle()
+        capture("06h_sheet_collapsed", 400)
+        rule.onNodeWithTag("sheet_collapsed").assertExists()
+        // Tap it to bring the quests back, then all the way up for the Today page.
+        rule.onNodeWithTag("sheet_collapsed").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle()
+        if (phone) {
+            rule.onNodeWithText("Show all ▴").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        } else {
+            rule.onNodeWithContentDescription("Show the whole Today page").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        }
+        settle()
+        capture("06e_map_sheet_open", 600)
+        rule.onNodeWithTag("sheet_full").assertExists()
+        rule.onNodeWithTag("today_list").performScrollToKey("pressing_header")
+        settle(300)
+        rule.onNodeWithText("MOST PRESSING").assertExists()
+        // Map lowers it again.
+        rule.onNodeWithTag("sheet_to_map").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle()
+        check(rule.onAllNodesWithTag("sheet_full").fetchSemanticsNodes().isEmpty())
+    }
+
+    /** Without location access, Today opens all the way up: the quests, not an empty map. */
+    @Test fun todayWithoutLocation() {
+        val v = vm()
+        shot("06i_today_no_location") { AppRoot(v, Tab.QUESTS) }
+        rule.onNodeWithTag("sheet_full").assertExists()
+        rule.onNodeWithTag("today_heading").assertExists()
     }
 
     @Test fun map() {
@@ -426,7 +457,7 @@ abstract class ScreenshotBase(private val device: String) {
         v.updateSettings { it.copy(mapStyle = com.monsterquest.core.MapStyle.DARK) }
         v.debugSetLocation(40.7580, -73.9855, World.proceduralShrines(40.7580, -73.9855))
         shot("06b_map_dark") { AppRoot(v, Tab.MAP) }
-        rule.onNodeWithText("dens", substring = true).assertExists()
+        check(rule.onAllNodesWithTag("quest_sheet").fetchSemanticsNodes().isNotEmpty() || rule.onAllNodesWithTag("quest_panel").fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test fun battle() {

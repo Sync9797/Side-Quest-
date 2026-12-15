@@ -80,15 +80,17 @@ enum class Tab(val label: String, val icon: GameIcon) {
 }
 
 /**
- * The bottom menu, left to right. Hero opens from the top of Party, and the
- * Store sits in Bag beside your items.
+ * The bottom menu, left to right. Today is the map with your quests over it,
+ * Hero opens from the top of Party, and the Store sits in Bag beside your items.
  */
-private val navTabs = listOf(Tab.QUESTS, Tab.MAP, Tab.MONSTERS, Tab.BAG)
+private val navTabs = listOf(Tab.QUESTS, Tab.MONSTERS, Tab.BAG)
 
 /** The menu button a screen belongs under. */
 private fun Tab.navParent(): Tab = when (this) {
     Tab.HERO -> Tab.MONSTERS
     Tab.STORE -> Tab.BAG
+    // The map is part of Today (opening on the map lowers the sheet).
+    Tab.MAP -> Tab.QUESTS
     else -> this
 }
 
@@ -361,7 +363,7 @@ private fun AppScreens(vm: GameViewModel, initialTab: Tab, initialSettings: Bool
     }
     // Back steps out of Settings and Health, then from Hero to Party, then from any tab
     // to Today; only Back on Today leaves the app.
-    BackHandler(enabled = !settingsOpen && tab != Tab.QUESTS) { tab = if (tab == Tab.HERO) Tab.MONSTERS else Tab.QUESTS }
+    BackHandler(enabled = !settingsOpen && tab.navParent() != Tab.QUESTS) { tab = if (tab == Tab.HERO) Tab.MONSTERS else Tab.QUESTS }
     BackHandler(enabled = settingsOpen) { settingsOpen = false }
     BackHandler(enabled = vm.healthPage && !settingsOpen) { vm.healthPage = false }
     val snackbar = remember { SnackbarHostState() }
@@ -456,10 +458,10 @@ private fun AppScreens(vm: GameViewModel, initialTab: Tab, initialSettings: Bool
                 )
                 if (settingsOpen) {
                     SettingsScreen(vm) { settingsOpen = false }
-                } else if (vm.healthPage && tab == Tab.QUESTS) {
+                } else if (vm.healthPage && tab.navParent() == Tab.QUESTS) {
                     HealthPage(vm) { vm.healthPage = false }
                 } else when (tab) {
-                    Tab.QUESTS -> QuestsScreen(vm)
+                    Tab.QUESTS, Tab.MAP -> TodayScreen(vm, openOnMap = tab == Tab.MAP)
                     Tab.HERO -> Column(Modifier.fillMaxSize()) {
                         BackRow("Party", { tab = Tab.MONSTERS }, Modifier.padding(horizontal = 8.dp))
                         Box(Modifier.weight(1f)) { HeroScreen(vm) }
@@ -468,7 +470,6 @@ private fun AppScreens(vm: GameViewModel, initialTab: Tab, initialSettings: Bool
                         PartyHeroCard(vm, { tab = Tab.HERO }, Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
                         Box(Modifier.weight(1f)) { MonstersScreen(vm) }
                     }
-                    Tab.MAP -> MapScreen(vm)
                     Tab.BAG, Tab.STORE -> Column(Modifier.fillMaxSize()) {
                         SegmentedTabs(
                             listOf("Items", "Store"),
