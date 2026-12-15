@@ -311,9 +311,10 @@ class GameMap internal constructor(val fake: Boolean) {
         for (f in runCatching { src.querySourceFeatures(arrayOf("transportation"), null) }.getOrDefault(emptyList())) {
             if (f.prop("class") !in WALK_CLASSES) continue
             val level = when (f.prop("brunnel")) { "bridge" -> 1; "tunnel" -> -1; else -> 0 }
+            val cost = com.monsterquest.core.Routing.streetCost(f.prop("class"))
             when (val g = f.geometry()) {
-                is org.maplibre.geojson.LineString -> lines += com.monsterquest.core.Routing.Way(g.coordinates().map { it.latitude() to it.longitude() }, level)
-                is org.maplibre.geojson.MultiLineString -> g.coordinates().forEach { l -> lines += com.monsterquest.core.Routing.Way(l.map { it.latitude() to it.longitude() }, level) }
+                is org.maplibre.geojson.LineString -> lines += com.monsterquest.core.Routing.Way(g.coordinates().map { it.latitude() to it.longitude() }, level, cost)
+                is org.maplibre.geojson.MultiLineString -> g.coordinates().forEach { l -> lines += com.monsterquest.core.Routing.Way(l.map { it.latitude() to it.longitude() }, level, cost) }
                 else -> {}
             }
         }

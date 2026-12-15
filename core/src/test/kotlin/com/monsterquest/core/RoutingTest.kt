@@ -37,6 +37,41 @@ class RoutingTest {
         assertTrue(walk < straight * 1.6, "$walk vs $straight")
     }
 
+    // A busy main road, with a quiet side street running beside it about 33 m away.
+    private fun mainAndSide(mainClass: String): List<Routing.Way> {
+        val n = 0.0003
+        return listOf(
+            Routing.Way(listOf(0.0 to -d, 0.0 to 3 * d), cost = Routing.streetCost(mainClass)),
+            Routing.Way(listOf(n to 0.0, n to 2 * d)),
+            Routing.Way(listOf(0.0 to 0.0, n to 0.0)),
+            Routing.Way(listOf(0.0 to 2 * d, n to 2 * d)),
+        )
+    }
+
+    // Just off the corners, on the short streets that link the two.
+    private val from = 0.00005 to 0.0
+    private val to = 0.00005 to 2 * d
+
+    @Test fun prefersAQuietSideStreetOverABusyRoad() {
+        val path = assertNotNull(Routing.route(Routing.buildWays(mainAndSide("primary")), from, to))
+        // It goes round by the side street, a little longer than the main road.
+        assertTrue(path.any { it.first > 0.0002 }, "$path")
+        assertTrue(Routing.length(path) < World.distanceMeters(0.0, 0.0, 0.0, 2 * d) * 1.4)
+    }
+
+    @Test fun aQuietStreetIsTakenStraight() {
+        val path = assertNotNull(Routing.route(Routing.buildWays(mainAndSide("minor")), from, to))
+        assertTrue(path.all { it.first < 0.0001 }, "$path")
+    }
+
+    @Test fun busyRoadsCountAsLonger() {
+        assertEquals(1.0, Routing.streetCost("minor"))
+        assertEquals(1.0, Routing.streetCost(null))
+        assertTrue(Routing.streetCost("primary") > Routing.streetCost("secondary"))
+        assertTrue(Routing.streetCost("secondary") > Routing.streetCost("tertiary"))
+        assertTrue(Routing.streetCost("tertiary") > 1.0)
+    }
+
     @Test fun startAndEndOffTheStreetSnapOntoIt() {
         val g = Routing.build(lines)
         // Standing in the middle of the block, heading for a spot set back from the far street.

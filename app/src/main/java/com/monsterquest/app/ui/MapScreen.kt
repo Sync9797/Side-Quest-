@@ -778,13 +778,45 @@ private fun PlaceTitle(icon: GameIcon, title: String, color: Color, subtitle: St
     }
 }
 
-/** Draws the walking route to a point on the game's own map (the phone's map app is a tap away on the route card). */
+/**
+ * Route here: asks how you want to get there. Walk in Side Quest draws the
+ * route on the game's own map, along quieter streets where it can; Map app
+ * hands off to any map app on the phone (Google Maps, Waze, ...).
+ */
 @Composable
 private fun WalkHereButton(vm: GameViewModel, lat: Double, lon: Double, label: String) {
-    OutlinedButton(onClick = { vm.walkTo(lat, lon, label) }, modifier = Modifier.padding(top = 8.dp)) {
-        GIcon(GameIcon.WALK, Modifier.size(16.dp), Gold)
-        Spacer(Modifier.width(6.dp))
-        Text("Walk here")
+    val context = LocalContext.current
+    var asking by remember(lat, lon) { mutableStateOf(false) }
+    if (!asking) {
+        OutlinedButton(onClick = { asking = true }, modifier = Modifier.padding(top = 8.dp).testTag("route_here")) {
+            GIcon(GameIcon.WALK, Modifier.size(16.dp), Gold)
+            Spacer(Modifier.width(6.dp))
+            Text("Route here")
+        }
+        return
+    }
+    Column(
+        Modifier
+            .padding(top = 8.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+            .padding(12.dp)
+            .testTag("route_choice"),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text("How do you want to get there?", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Button(onClick = { asking = false; vm.walkTo(lat, lon, label) }, modifier = Modifier.fillMaxWidth()) {
+            GIcon(GameIcon.WALK, Modifier.size(16.dp), MaterialTheme.colorScheme.onPrimary)
+            Spacer(Modifier.width(6.dp))
+            Text("Walk in Side Quest")
+        }
+        Text("Draws the route on this map, on quieter streets where it can. Your steps count toward trail rewards.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedButton(onClick = { asking = false; Navigation.chooseApp(context, lat, lon, label) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Open in a map app")
+        }
+        Text("Google Maps, Waze or any map app on your phone.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TextButton(onClick = { asking = false }, modifier = Modifier.align(Alignment.End)) { Text("Cancel") }
     }
 }
 
@@ -854,14 +886,18 @@ private fun RouteCard(vm: GameViewModel, r: GameViewModel.WalkRoute, modifier: M
         IconText(GameIcon.WALK, "Walking to ${r.label}", tint = Gold, bold = true)
         Text(
             when {
-                r.straight -> "No street route here yet: the streets between you aren't loaded. Zoom out or walk a little, or use Phone maps."
+                r.straight -> "No street route here yet: the streets between you aren't loaded. Zoom out or walk a little, or use Map app."
                 meters == null -> "Finding a route along the streets…"
                 else -> "${formatDistance(meters, imperial)} along the streets  •  about ${com.monsterquest.core.Routing.minutes(meters)} min"
             },
             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Text(
+            "Quieter streets where possible. Watch for traffic.",
+            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick = { Navigation.walkTo(context, r.lat, r.lon, r.label) }) { Text("Phone maps") }
+            TextButton(onClick = { Navigation.chooseApp(context, r.lat, r.lon, r.label) }) { Text("Map app") }
             TextButton(onClick = { vm.walkRoute = null }) { Text("End") }
         }
     }

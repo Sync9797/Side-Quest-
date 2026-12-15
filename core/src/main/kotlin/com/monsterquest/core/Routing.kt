@@ -26,8 +26,23 @@ object Routing {
         internal val segments: List<Pair<Int, Int>>,
     )
 
-    /** A street line, and whether it's a bridge (1), a tunnel (-1) or on the ground (0). */
-    data class Way(val points: List<Pair<Double, Double>>, val level: Int = 0)
+    /**
+     * A street line, whether it's a bridge (1), a tunnel (-1) or on the ground (0),
+     * and how much longer than it really is it counts when picking a route ([cost], see [streetCost]).
+     */
+    data class Way(val points: List<Pair<Double, Double>>, val level: Int = 0, val cost: Double = 1.0)
+
+    /**
+     * Routes lean toward quieter streets: a busy road counts as this many times
+     * longer than it is, so the route only takes it when it saves real distance.
+     * The map has no sidewalk, lighting or crime data, so this is about traffic only.
+     */
+    fun streetCost(streetClass: String?): Double = when (streetClass) {
+        "primary", "trunk" -> 1.8
+        "secondary" -> 1.4
+        "tertiary" -> 1.15
+        else -> 1.0
+    }
 
     /** How close two streets must come to count as meeting (a T-junction drawn a little short, a line cut at a tile edge). */
     const val JOIN_M = 4.0
@@ -45,7 +60,7 @@ object Routing {
         val first = ways.firstOrNull { it.points.isNotEmpty() }?.points?.first() ?: return Graph(emptyList(), emptyList(), emptyList())
         val kx = 111_320.0 * cos(Math.toRadians(first.first))
         val ky = 110_540.0
-        class Seg(val p: Pair<Double, Double>, val q: Pair<Double, Double>, val level: Int) {
+        class Seg(val p: Pair<Double, Double>, val q: Pair<Double, Double>, val level: Int, val cost: Double) {
             val px = p.second * kx; val py = p.first * ky; val qx = q.second * kx; val qy = q.first * ky
             /** Points along it where another street meets it: (0..1, point). */
             val splits = ArrayList<Pair<Double, Pair<Double, Double>>>()
@@ -60,7 +75,7 @@ object Routing {
             }
         }
         val segs = ArrayList<Seg>()
-        for (w in ways) for (i in 1 until w.points.size) if (w.points[i - 1] != w.points[i]) segs += Seg(w.points[i - 1], w.points[i], w.level)
+        for (w in ways) for (i in 1 until w.points.size) if (w.points[i - 1] != w.points[i]) segs += Seg(w.points[i - 1], w.points[i], w.level, w.cost)
         // Only compare pieces of street that are near each other: a grid of ~60 m cells.
         val cell = 60.0
         val grid = HashMap<Long, MutableList<Int>>()
@@ -109,7 +124,8 @@ object Routing {
             for (k in 1 until chain.size) {
                 val a = chain[k - 1]; val b = chain[k]
                 if (a == b) continue
-                val d = World.distanceMeters(nodes[a].first, nodes[a].second, nodes[b].first, nodes[b].second)
+                // Weighted: busy streets count as longer (the shown distance is measured from the path itself).
+                val d = World.distanceMeters(nodes[a].first, nodes[a].second, nodes[b].first, nodes[b].second) * sg.cost
                 edges[a] += b to d
                 edges[b] += a to d
                 segments += a to b
