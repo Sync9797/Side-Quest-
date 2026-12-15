@@ -93,7 +93,7 @@ class GameMap internal constructor(val fake: Boolean) {
 
     // The flat stand-in's camera (Robolectric).
     private var fakeCenter = LatLng(0.0, 0.0)
-    private var fakeZoom = START_ZOOM
+    private var fakeZoom = testStartZoom ?: START_ZOOM
     internal var widthPx = 0
     internal var heightPx = 0
     internal var density = 1f
@@ -323,6 +323,10 @@ class GameMap internal constructor(val fake: Boolean) {
     companion object {
         const val START_ZOOM = 16.0
         const val MIN_ZOOM = 14.0
+        /** Zoomed out past this, places show as small shapes instead of their pictures (see [MapMarker]). */
+        const val FAR_ZOOM = 15.0
+        /** Tests only: where the stand-in map starts zoomed. */
+        internal var testStartZoom: Double? = null
         // Closest zoom: just past where the tilt tops out (17.5). Any closer and the near ground fills the
         // screen, so the view reads as flat again; this keeps the 3D look at every zoom.
         const val MAX_ZOOM = 18.0
@@ -597,8 +601,48 @@ class MapSprite(
     val at: (() -> Pair<Double, Double>?)? = null,
     /** Trots along in little hops (the buddy walking beside the hero). */
     val trot: Boolean = false,
+    /** What it shows as when zoomed out (past [GameMap.FAR_ZOOM]); null keeps the picture at every zoom. */
+    val marker: MapMarker? = null,
     val onClick: (() -> Unit)? = null,
 )
+
+enum class MarkerShape { CIRCLE, RING, DIAMOND, SQUARE, TRIANGLE }
+
+/** A place zoomed out: a small flat [shape] in its kind's [color], so a crowded map stays easy to read. */
+class MapMarker(val shape: MarkerShape, val color: Color, val sizeDp: Int = 14)
+
+/** Draws a [MapMarker] centred in its box, with a white edge and a soft dark halo so it reads on light and dark maps. */
+@Composable
+private fun MarkerDot(m: MapMarker, modifier: Modifier) {
+    Canvas(modifier.size((m.sizeDp + 14).dp)) {
+        val r = m.sizeDp.dp.toPx() / 2f
+        val c = center
+        val path = Path().apply {
+            when (m.shape) {
+                MarkerShape.CIRCLE, MarkerShape.RING -> addOval(androidx.compose.ui.geometry.Rect(c, r))
+                MarkerShape.DIAMOND -> {
+                    val d = r * 1.2f
+                    moveTo(c.x, c.y - d); lineTo(c.x + d, c.y); lineTo(c.x, c.y + d); lineTo(c.x - d, c.y); close()
+                }
+                MarkerShape.SQUARE -> addRoundRect(
+                    androidx.compose.ui.geometry.RoundRect(androidx.compose.ui.geometry.Rect(c, r * 0.92f), androidx.compose.ui.geometry.CornerRadius(r * 0.28f)),
+                )
+                MarkerShape.TRIANGLE -> {
+                    moveTo(c.x, c.y - r * 1.15f); lineTo(c.x + r * 1.1f, c.y + r * 0.85f); lineTo(c.x - r * 1.1f, c.y + r * 0.85f); close()
+                }
+            }
+        }
+        val round = androidx.compose.ui.graphics.StrokeJoin.Round
+        drawPath(path, Color(0x66000000), style = Stroke(width = 5.dp.toPx(), join = round))
+        if (m.shape == MarkerShape.RING) {
+            drawPath(path, Color.White)
+            drawPath(path, m.color, style = Stroke(width = 4.dp.toPx(), join = round))
+        } else {
+            drawPath(path, m.color)
+            drawPath(path, Color.White, style = Stroke(width = 2.dp.toPx(), join = round))
+        }
+    }
+}
 
 /** Little hops, a step every half second, with a squash as it lands. Pauses in tests and with animations off. */
 private fun Modifier.trot(): Modifier = composed {
@@ -623,25 +667,31 @@ private fun Modifier.trot(): Modifier = composed {
  */
 @Composable
 fun MapSprites(gm: GameMap, sprites: List<MapSprite>) {
+    // Zoomed out: places turn into small shapes. Only flips when the zoom crosses the line, not on every camera move.
+    val far by remember(gm) { androidx.compose.runtime.derivedStateOf { gm.tick; gm.zoom < GameMap.FAR_ZOOM } }
     Layout(
         content = {
             sprites.forEach { s ->
                 val click = s.onClick
-                Image(
-                    s.image,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(s.wDp.dp, s.hDp.dp)
-                        .graphicsLayer { alpha = s.alpha }
-                        .then(if (s.trot && !com.monsterquest.app.ui.art.ArtQuality.reduced && !com.monsterquest.app.ui.art.ArtQuality.stillForTests) Modifier.trot() else Modifier)
-                        .then(
-                            if (click != null) Modifier.clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = click,
-                            ) else Modifier,
-                        ),
-                )
+                val tap = if (click != null) Modifier.clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = click,
+                ) else Modifier
+                val m = s.marker
+                if (far && m != null) {
+                    MarkerDot(m, Modifier.graphicsLayer { alpha = s.alpha }.then(tap))
+                } else {
+                    Image(
+                        s.image,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(s.wDp.dp, s.hDp.dp)
+                            .graphicsLayer { alpha = s.alpha }
+                            .then(if (s.trot && !com.monsterquest.app.ui.art.ArtQuality.reduced && !com.monsterquest.app.ui.art.ArtQuality.stillForTests) Modifier.trot() else Modifier)
+                            .then(tap),
+                    )
+                }
             }
         },
         modifier = Modifier.fillMaxSize(),
@@ -653,8 +703,10 @@ fun MapSprites(gm: GameMap, sprites: List<MapSprite>) {
                 val s = sprites[i]
                 val (lat, lon) = s.at?.invoke() ?: (s.lat to s.lon)
                 val at = gm.toScreen(lat, lon) ?: return@forEachIndexed
-                val x = at.x - p.width * s.anchorX
-                val y = at.y - p.height * s.anchorY
+                // A shape sits centred on its spot; a picture stands on it.
+                val shape = far && s.marker != null
+                val x = at.x - p.width * (if (shape) 0.5f else s.anchorX)
+                val y = at.y - p.height * (if (shape) 0.5f else s.anchorY)
                 // Off screen: skip.
                 if (x > constraints.maxWidth || y > constraints.maxHeight || x + p.width < 0 || y + p.height < 0) return@forEachIndexed
                 p.place(x.toInt(), y.toInt(), zIndex = at.y)

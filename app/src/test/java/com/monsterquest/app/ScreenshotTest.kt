@@ -354,6 +354,19 @@ abstract class ScreenshotBase(private val device: String) {
         shot("06_map") { AppRoot(v, Tab.MAP) }
     }
 
+    /** Zoomed out: places show as small shapes instead of their pictures. */
+    @Test fun mapFar() {
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        com.monsterquest.app.ui.GameMap.testStartZoom = 14.2
+        try {
+            val v = vm()
+            v.debugSetLocation(40.7580, -73.9855, World.proceduralShrines(40.7580, -73.9855))
+            shot("06f_map_far") { AppRoot(v, Tab.MAP) }
+        } finally {
+            com.monsterquest.app.ui.GameMap.testStartZoom = null
+        }
+    }
+
     /** Food set out: a banner with what it is, the time left and who it draws, and its scent rippling round the hero. */
     @Test fun mapFood() {
         shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
