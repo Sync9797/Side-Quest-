@@ -1828,6 +1828,21 @@ abstract class ScreenshotBase(private val device: String) {
         capture("45b_help_search_results", 300)
     }
 
+    /** A newer version: Update installs it right in the game, with a progress bar while it downloads. */
+    @Test fun updateDialog() {
+        val v = vm()
+        val u = com.monsterquest.app.data.AvailableUpdate(
+            "9.9.0", "- Sandstorms and Miasma\n- Weather that builds up", "https://example.com/SideQuest.apk",
+            "https://example.com/release", apkUrl = "https://example.com/SideQuest.apk",
+        )
+        v.debugUpdate(u)
+        shot("46b_update") { AppRoot(v, Tab.QUESTS) }
+        rule.onNodeWithText("Update").assertExists()
+        v.debugUpdate(u, downloading = 42)
+        capture("46c_update_downloading", 300)
+        rule.onNodeWithText("Downloading... 42%").assertExists()
+    }
+
     /** After an update: what changed, once. */
     @Test fun whatsNew() {
         val v = vm()

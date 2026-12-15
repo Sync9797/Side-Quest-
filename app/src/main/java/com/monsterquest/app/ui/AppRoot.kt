@@ -242,16 +242,30 @@ private fun WhatsNewDialog(vm: GameViewModel, points: List<String>) {
     )
 }
 
-/** A newer version is out: what changed, and a button to download it. */
+/**
+ * A newer version is out: what changed, and Update, which installs it from
+ * inside the game (the download streams into Android's installer, no file is
+ * left behind). If the release has no APK, Download opens its page instead.
+ */
 @Composable
 private fun UpdateDialog(vm: GameViewModel, u: com.monsterquest.app.data.AvailableUpdate) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val pct = vm.updateDownloading
     androidx.compose.material3.AlertDialog(
-        onDismissRequest = { vm.dismissUpdate(skip = false) },
+        onDismissRequest = { if (pct == null) vm.dismissUpdate(skip = false) },
         title = { Text("Update available: ${u.version}") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("You have ${vm.installedVersion}. Download the new version and open it to install; your save is kept.", fontSize = 13.sp)
+                Text(
+                    if (u.apkUrl != null) "You have ${vm.installedVersion}. Tap Update: it downloads and installs right here, and your save is kept."
+                    else "You have ${vm.installedVersion}. Download the new version and open it to install; your save is kept.",
+                    fontSize = 13.sp,
+                )
+                if (pct != null) {
+                    androidx.compose.material3.LinearProgressIndicator(progress = { pct / 100f }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), color = Gold)
+                    Text("Downloading... $pct%", fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                }
+                vm.updateInstallNote?.let { Text(it, fontSize = 12.sp, color = Gold, modifier = Modifier.padding(top = 8.dp)) }
                 val points = com.monsterquest.core.ReleaseNotes.points(u.notes)
                 if (points.isNotEmpty()) {
                     Text("What's new", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
@@ -265,15 +279,19 @@ private fun UpdateDialog(vm: GameViewModel, u: com.monsterquest.app.data.Availab
             }
         },
         confirmButton = {
-            androidx.compose.material3.TextButton(onClick = {
-                runCatching {
-                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u.downloadUrl)))
-                }
-                vm.dismissUpdate(skip = false)
-            }) { Text("Download") }
+            if (u.apkUrl != null) {
+                androidx.compose.material3.TextButton(onClick = vm::installUpdate, enabled = pct == null) { Text("Update") }
+            } else {
+                androidx.compose.material3.TextButton(onClick = {
+                    runCatching {
+                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u.downloadUrl)))
+                    }
+                    vm.dismissUpdate(skip = false)
+                }) { Text("Download") }
+            }
         },
         dismissButton = {
-            Row {
+            if (pct == null) Row {
                 androidx.compose.material3.TextButton(onClick = { vm.dismissUpdate(skip = true) }) { Text("Skip this version") }
                 androidx.compose.material3.TextButton(onClick = { vm.dismissUpdate(skip = false) }) { Text("Later") }
             }

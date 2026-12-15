@@ -63,38 +63,31 @@ jobs:
           name: SideQuest-apk
           path: app/build/outputs/apk/release/app-release.apk
 
-      # On every push to main, publish the APK as the "latest" release so it can
-      # be downloaded straight from your phone's browser.
-      - name: Publish latest release
+      # On every push to main, publish the build as its own versioned release
+      # (v3.64.0, marked latest), which Obtainium and GitHub's /releases/latest
+      # expect, and again under the old fixed "latest" tag as a pre-release so
+      # existing download links keep working.
+      - name: Publish release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -1)
+          SHORT=$(git rev-parse --short HEAD)
           cp app/build/outputs/apk/release/app-release.apk SideQuest.apk
+          cp SideQuest.apk "SideQuest-$VERSION.apk"
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest SideQuest.apk \
-            --title "Latest build ($(git rev-parse --short HEAD))" \
-            --notes "Automatic build of ${GITHUB_SHA}. Download SideQuest.apk on your Android phone and open it to install." \
+          gh release create latest SideQuest.apk --prerelease --latest=false \
+            --title "Side Quest $VERSION ($SHORT)" \
+            --notes "The same build as v$VERSION, kept at this address for old links. Download SideQuest.apk on your Android phone and open it to install." \
             --target "${GITHUB_SHA}"
-
-      # When versionName changes, also publish a permanent release for that
-      # version (e.g. v0.2.0) with its notes from CHANGELOG.md.
-      - name: Publish versioned release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
-          if gh release view "v$VERSION" >/dev/null 2>&1; then
-            echo "v$VERSION already released"
-            exit 0
-          fi
-          cp app/build/outputs/apk/release/app-release.apk "SideQuest-$VERSION.apk"
           # Release notes: the message of the commit that set this version (so a
           # quick fix pushed after it doesn't replace them), without attribution lines.
           BUMP=$(git log -1 --format=%H -S"versionName = \"$VERSION\"" -- app/build.gradle.kts)
           git log -1 --format=%B "${BUMP:-$GITHUB_SHA}" | grep -v -E '^(Co-Authored-By|Claude-Session):' > notes.md
-          gh release create "v$VERSION" "SideQuest-$VERSION.apk" \
+          # A rebuild without a version bump replaces that version's release, so it always has the newest build.
+          gh release delete "v$VERSION" --yes --cleanup-tag || true
+          gh release create "v$VERSION" "SideQuest-$VERSION.apk" --latest \
             --title "Side Quest $VERSION" \
             --notes-file notes.md \
             --target "${GITHUB_SHA}"

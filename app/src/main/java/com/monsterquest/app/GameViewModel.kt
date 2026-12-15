@@ -189,6 +189,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (android.os.Build.FINGERPRINT == "robolectric") return
         if (manual) updateCheckNote = "Checking..."
         viewModelScope.launch {
+            // Whatever an earlier update left behind (an old APK, an unfinished install) is cleared first.
+            withContext(Dispatchers.IO) { com.monsterquest.app.data.UpdateInstaller.cleanUp(getApplication()) }
             val ua = "SideQuest/$installedVersion (${getApplication<Application>().packageName})"
             val found = withContext(Dispatchers.IO) { com.monsterquest.app.data.UpdateChecker.check(installedVersion, ua) }
             when {
@@ -228,6 +230,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         updateSettings { it.copy(lastSeenVersion = installedVersion) }
     }
 
+    /** Test hook: show the update dialog, optionally mid-download. */
+    @VisibleForTesting
+    fun debugUpdate(u: com.monsterquest.app.data.AvailableUpdate?, downloading: Int? = null) {
+        availableUpdate = u
+        updateDownloading = downloading
+    }
+
     /** Test hook: show a "What's new" card. */
     @VisibleForTesting
     fun debugWhatsNew(points: List<String>) {
@@ -247,8 +256,44 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun tipShown(tip: com.monsterquest.core.Tip): Boolean = com.monsterquest.core.Tips.seen(state, tip)
     fun dismissTip(tip: com.monsterquest.core.Tip) = set(com.monsterquest.core.Tips.markSeen(state, tip))
 
+    /** Download progress 0-100 while an update streams into Android's installer, else null. */
+    var updateDownloading by mutableStateOf<Int?>(null)
+        private set
+    /** Why the last in-game update stopped, or what to do next (shown in the update dialog). */
+    var updateInstallNote by mutableStateOf<String?>(null)
+        private set
+
+    /**
+     * Installs [availableUpdate] from inside the game: the APK streams into
+     * Android's installer (no file is saved) and Android asks to confirm. The
+     * first time, Android asks to allow installs from Side Quest; that screen
+     * opens instead, and tapping Update again carries on.
+     */
+    fun installUpdate() {
+        val u = availableUpdate ?: return
+        val apk = u.apkUrl ?: return
+        if (updateDownloading != null) return
+        val app = getApplication<Application>()
+        if (!com.monsterquest.app.data.UpdateInstaller.canInstall(app)) {
+            runCatching { app.startActivity(com.monsterquest.app.data.UpdateInstaller.allowInstallIntent(app).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            updateInstallNote = "Allow installs from Side Quest, come back, and tap Update again."
+            return
+        }
+        updateDownloading = 0
+        updateInstallNote = null
+        viewModelScope.launch {
+            val ua = "SideQuest/$installedVersion (${app.packageName})"
+            val failed = withContext(Dispatchers.IO) {
+                com.monsterquest.app.data.UpdateInstaller.install(app, apk, ua) { pct -> viewModelScope.launch { updateDownloading = pct } }
+            }
+            updateDownloading = null
+            updateInstallNote = failed ?: "Installing... Android may ask you to confirm. Your save is kept."
+        }
+    }
+
     fun dismissUpdate(skip: Boolean) {
         val u = availableUpdate ?: return
+        updateInstallNote = null
         if (skip) updateSettings { it.copy(skippedVersion = u.version) }
         availableUpdate = null
     }

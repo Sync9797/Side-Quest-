@@ -18,6 +18,8 @@ data class AvailableUpdate(
     /** The APK to download, or the release page if there isn't one. */
     val downloadUrl: String,
     val pageUrl: String,
+    /** The APK itself, for installing in the game; null if the release has none. */
+    val apkUrl: String? = null,
 )
 
 /** Looks for a newer release on GitHub (the repository is public, so no sign-in is needed). */
@@ -58,7 +60,7 @@ object UpdateChecker {
             val apk = r["assets"]?.jsonArray?.map { it.jsonObject }
                 ?.firstOrNull { (it["name"]?.jsonPrimitive?.contentOrNull ?: "").endsWith(".apk") }
                 ?.get("browser_download_url")?.jsonPrimitive?.contentOrNull
-            AvailableUpdate(newest.removePrefix("v"), r["body"]?.jsonPrimitive?.contentOrNull.orEmpty().trim(), apk ?: page, page)
+            AvailableUpdate(newest.removePrefix("v"), r["body"]?.jsonPrimitive?.contentOrNull.orEmpty().trim(), apk ?: page, page, apk)
         } finally {
             conn.disconnect()
         }
