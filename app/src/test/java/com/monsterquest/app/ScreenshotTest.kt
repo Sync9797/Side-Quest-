@@ -1735,7 +1735,8 @@ abstract class ScreenshotBase(private val device: String) {
         v.hunt()
         v.chooseLead(null)
         shot("70_battle", advanceMs = 600) { AppRoot(v) }
-        if (v.battle?.current?.isHero == true) {
+        // The battle is random: only open Magic when it's the hero's turn and the button is showing.
+        if (v.battle?.current?.isHero == true && rule.onAllNodesWithText("Magic").fetchSemanticsNodes().size == 1) {
             rule.onNodeWithText("Magic").performClick()
             capture("70b_spell_tabs", 400)
             rule.onNodeWithTag("spell-tab-Combo").performClick()
