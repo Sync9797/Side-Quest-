@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.foundation.verticalScroll
@@ -175,23 +176,21 @@ abstract class ScreenshotBase(private val device: String) {
     @Test fun quests() {
         val v = vm()
         shot("02_quests") { AppRoot(v, Tab.QUESTS) }
-        // Headers: a welcome on the left (or top), the to-do and events title over the list.
-        rule.onNodeWithText("Welcome back, Aaronimus").assertExists()
-        // The to-do and events header is for the right pane only: a closed phone shows just the welcome.
-        if (app.resources.configuration.screenWidthDp >= 600) rule.onNodeWithText("To-do & events").assertExists()
-        else rule.onNodeWithText("To-do & events").assertDoesNotExist()
-        // Buttons: + Task, Calendar and Sync (no more + To-do).
-        rule.onNodeWithText("+ Task").assertExists()
-        rule.onNodeWithText("Sync").assertExists()
-        check(rule.onAllNodesWithText("+ To-do").fetchSemanticsNodes().isEmpty())
-        // Today's quest reward allowance.
-        rule.onNodeWithText("Full rewards: 8 of 8 left today", substring = true).assertExists()
+        // The top: quests left today with its bar, and the health strip.
+        rule.onNodeWithTag("today_heading").assertExists()
+        rule.onNodeWithTag("health_strip").assertExists()
+        rule.onNodeWithText("MOST PRESSING").assertExists()
         // Due within the hour: the to-do in 20 minutes and the dentist in an hour.
         rule.onNodeWithText("2 quests due within the hour").assertExists()
+        // Under the list: Add, Calendar and Sync, and today's quest reward allowance.
+        rule.onNodeWithTag("today_list").performScrollToNode(androidx.compose.ui.test.hasText("+ Add a quest"))
+        rule.onNodeWithText("Sync calendar").assertExists()
+        rule.onNodeWithText("Full rewards: 8 of 8 left today", substring = true).assertExists()
         // Tap today on the calendar: just today's quests. Tap it again: everything.
         // Today's calendar cell, by its tag (its number alone can match other text late in the day).
         val today = androidx.compose.ui.test.hasTestTag("calendar-day-${java.time.LocalDate.now()}")
-        // The calendar sits below This week, possibly past the screen's edge: click through semantics.
+        // On a phone the calendar is below the list: scroll to it first. Then click through semantics.
+        if (app.resources.configuration.screenWidthDp < 600) rule.onNodeWithTag("today_list").performScrollToNode(today)
         rule.onAllNodes(today)[0].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         capture("02c_quests_day", 1_000)
         rule.onNodeWithText("Show all").assertExists()
@@ -301,23 +300,44 @@ abstract class ScreenshotBase(private val device: String) {
         rule.onNodeWithText("Bag expansion").assertExists()
         rule.onNodeWithText("Monster storage expansion").assertExists()
     }
-    /** The middle Hero button opens Hero and Monsters bubbles; picking one goes there. */
-    @Test fun heroMenu() {
+    /** Party: the hero on top (tap to open Hero, Back returns), then the monsters. */
+    @Test fun partyHero() {
         val v = vm()
-        shot("05c_hero_menu") { AppRoot(v, Tab.QUESTS) }
-        rule.onNodeWithContentDescription("Hero menu").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
-        rule.waitForIdle()
-        rule.mainClock.advanceTimeBy(600)
-        rule.waitForIdle()
-        capture("05c_hero_menu_open", 0)
-        rule.onAllNodes(androidx.compose.ui.test.hasText("Monsters") and androidx.compose.ui.test.hasClickAction()).onLast()
-            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
-        rule.waitForIdle()
-        rule.mainClock.advanceTimeBy(600)
-        rule.waitForIdle()
+        shot("05c_party") { AppRoot(v, Tab.MONSTERS) }
         rule.onNodeWithText("Type chart").assertExists()
+        rule.onNodeWithTag("party_hero").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        rule.waitForIdle()
+        capture("05c_party_hero", 300)
+        rule.onNodeWithTag("mirror").assertExists()
+        rule.onNodeWithTag("back").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        rule.waitForIdle()
+        rule.onNodeWithTag("party_hero").assertExists()
+    }
+
+    /** The map's quest sheet: today's trail with a reward to claim, the top three quests, then the whole list. */
+    @Test fun mapQuestSheet() {
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        val base = sampleState()
+        val v = vm(base.copy(stepsToday = 5_600, stepsDay = java.time.LocalDate.now().toEpochDay()))
+        v.debugSetLocation(40.7580, -73.9855, World.proceduralShrines(40.7580, -73.9855))
+        shot("06d_map_sheet") { AppRoot(v, Tab.MAP) }
+        if (app.resources.configuration.screenWidthDp < 600) {
+            rule.onNodeWithTag("quest_sheet").assertExists()
+            rule.onNodeWithText("Show all ▴").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+            rule.waitForIdle()
+            capture("06e_map_sheet_open", 600)
+            rule.onNodeWithText("MOST PRESSING").assertExists()
+        } else {
+            rule.onNodeWithTag("quest_panel").assertExists()
+        }
+        val gold = v.state.gold
+        rule.onAllNodesWithTag("trail_claim")[0].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        rule.waitForIdle()
+        check(v.state.gold == gold + 60) { "two trail stops pay 60 gold" }
+        check(rule.onAllNodesWithTag("trail_claim").fetchSemanticsNodes().isEmpty())
     }
 
     @Test fun map() {
@@ -1165,12 +1185,15 @@ abstract class ScreenshotBase(private val device: String) {
         }
         val v = vm(base)
         shot("40_health_closed") { AppRoot(v, Tab.QUESTS) }
-        rule.onNodeWithText("Health").assertExists()
-        rule.onNodeWithText("5 of 8 glasses", substring = true).assertExists()
+        rule.onNodeWithTag("health_strip").assertExists()
+        rule.onNodeWithText("5 of 8").assertExists()
         rule.onNodeWithText("Steps by hour").assertDoesNotExist()
-        v.updateSettings { it.copy(healthOpen = true) }
+        // The strip opens the Health page.
+        rule.onNodeWithTag("health_strip").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
         capture("41_health_open", 1_000)
+        rule.onNodeWithTag("health_page").assertExists()
+        rule.onNodeWithTag("trail_bar").assertExists()
         rule.onNodeWithText("Log sleep").assertExists()
         rule.onNodeWithText("6h 50m").assertExists()
         rule.onNodeWithText("Daily goal").assertExists()

@@ -605,6 +605,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The Mirror (the look editor) is open from the Hero screen. */
     var mirrorOpen by mutableStateOf(false)
+    /** The full Health page is open (from the strip on Today). */
+    var healthPage by mutableStateOf(false)
 
     /** Saves the hero's look (and name) from the setup screen or the Mirror. */
     fun saveLook(look: com.monsterquest.core.Appearance, name: String) {
@@ -1121,6 +1123,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun readTome(index: Int, spellId: String) = apply(GameEngine.readTome(state, index, spellId))
     fun claimAchievement(id: String) = apply(com.monsterquest.core.Achievements.claim(state, id))
     fun claimGoal(goal: com.monsterquest.core.Goal) = apply(com.monsterquest.core.Goals.claim(state, goal))
+    /** Collects every trail stop reached today (see [com.monsterquest.core.Trail]). */
+    fun claimTrail() = apply(com.monsterquest.core.Trail.claim(state, System.currentTimeMillis()))
     fun claimBounty() = apply(com.monsterquest.core.Bounty.claim(state, java.time.LocalDate.now().toEpochDay()))
     fun claimTutorialStep(id: String) = apply(com.monsterquest.core.Tutorial.claim(state, id))
     fun finishIntro() = set(state.copy(tutorialIntroSeen = true))

@@ -324,7 +324,10 @@ fun MapScreen(vm: GameViewModel) {
     }
 
     // Phones show the place counts over the map; big screens show them under the Nearby list.
-    val mapPane: @Composable (Boolean) -> Unit = { showTracker ->
+    // How tall the phone's quest sheet is, so a card on the map can sit just above it.
+    var sheetPx by remember { mutableStateOf(0) }
+    val sheetDp = with(androidx.compose.ui.platform.LocalDensity.current) { sheetPx.toDp() }
+    val mapPane: @Composable (Boolean, @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) -> Unit = { showTracker, overlay ->
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                 val sprites = buildList {
@@ -399,11 +402,12 @@ fun MapScreen(vm: GameViewModel) {
                 if (showTracker) {
                     Column(Modifier.align(Alignment.TopEnd).padding(10.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         MapCompass(gameMap, followHeading, onCompass)
+                        weatherBadge(Modifier)
                         foodBadge(Modifier)
                     }
-                    weatherBadge(Modifier.align(Alignment.BottomStart).padding(10.dp))
                 }
-                focus?.let { f -> FocusCard(vm, f, Modifier.align(Alignment.BottomCenter)) { focus = null } }
+                overlay()
+                focus?.let { f -> FocusCard(vm, f, Modifier.align(Alignment.BottomCenter).padding(bottom = if (showTracker) sheetDp else 0.dp)) { focus = null } }
                 vm.walkRoute?.let { r -> RouteCard(vm, r, Modifier.align(Alignment.TopStart).padding(end = 64.dp)) }
                 if (loc == null) {
                     Text(
@@ -450,49 +454,54 @@ fun MapScreen(vm: GameViewModel) {
         }
     }
     val imperial = vm.state.settings.imperialUnits
+    val nearbyList: @Composable () -> Unit = {
+        NearbyList(
+            vm = vm,
+            shrines = shrines,
+            villains = villains,
+            dens = dens,
+            dungeons = dungeons,
+            traders = traders,
+            nomads = nomads,
+            facilities = facilities,
+            onOther = { pick = it },
+            onDen = { den ->
+                focusOn(MapFocus(den.lat, den.lon, den.name, "Lv ${den.monster.level} ${den.species.name} • strong", pin = false) { pick = MapPick.DenPick(den) })
+            },
+            onShrine = { sh ->
+                focusOn(MapFocus(sh.lat, sh.lon, sh.name, sh.subtitle ?: sh.tier.label, pin = false) { pick = MapPick.ShrinePick(sh) })
+            },
+            onVillain = { v ->
+                focusOn(MapFocus(v.lat, v.lon, v.leader, "${v.tier.label} of the ${v.crew}", pin = false) { pick = MapPick.VillainPick(v) })
+            },
+        )
+    }
     AdaptivePanes(
-        // The map takes about two thirds; the side pane lines up with the Bag button below.
-        firstWeight = 0.68f,
-        compact = { mapPane(true) },
-        first = { mapPane(false) },
-        second = {
-          Column(Modifier.fillMaxSize()) {
-            // Beside the map on a foldable: the weather, compass and food above Nearby, and what's around below it.
-            Row(
-                Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                MapCompass(gameMap, followHeading, onCompass)
-                foodBadge(Modifier)
-                Spacer(Modifier.weight(1f))
-                weatherBadge(Modifier)
-            }
-            Box(Modifier.weight(1f)) {
-            NearbyList(
-                vm = vm,
-                shrines = shrines,
-                villains = villains,
-                dens = dens,
-                dungeons = dungeons,
-                traders = traders,
-                nomads = nomads,
-                facilities = facilities,
-                onOther = { pick = it },
-                onDen = { den ->
-                    focusOn(MapFocus(den.lat, den.lon, den.name, "Lv ${den.monster.level} ${den.species.name} • strong", pin = false) { pick = MapPick.DenPick(den) })
+        // Unfolded: the quest list docked on the left, the map on the right.
+        firstWeight = 0.4f,
+        // A phone: the map, with the quest sheet over its bottom edge.
+        compact = { mapPane(true) { MapQuestSheet(vm, now, nearbyList) { sheetPx = it } } },
+        first = {
+            MapQuestPanel(
+                vm, now,
+                top = {
+                    // The compass, food and weather sit above the list, beside the map.
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        MapCompass(gameMap, followHeading, onCompass)
+                        foodBadge(Modifier)
+                        Spacer(Modifier.weight(1f))
+                        weatherBadge(Modifier)
+                    }
                 },
-                onShrine = { sh ->
-                    focusOn(MapFocus(sh.lat, sh.lon, sh.name, sh.subtitle ?: sh.tier.label, pin = false) { pick = MapPick.ShrinePick(sh) })
-                },
-                onVillain = { v ->
-                    focusOn(MapFocus(v.lat, v.lon, v.leader, "${v.tier.label} of the ${v.crew}", pin = false) { pick = MapPick.VillainPick(v) })
-                },
+                nearby = nearbyList,
+                bottom = { placeCounts(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp)) },
             )
-            }
-            placeCounts(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 8.dp))
-          }
         },
+        second = { mapPane(false) {} },
     )
 
     when (val p = pick) {

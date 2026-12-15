@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -667,3 +668,45 @@ private fun LogSleepDialog(onDismiss: () -> Unit, onSave: (Long, Long) -> Unit) 
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
+
+/**
+ * Health as its own page (opened from the strip on Today): steps by hour,
+ * the trail's rewards for walking and workouts, water and sleep, all open.
+ * Steps, workouts and sleep come from Health Connect when it's linked in
+ * Settings, so a watch or another tracker counts too.
+ */
+@Composable
+fun HealthPage(vm: GameViewModel, onBack: () -> Unit) {
+    val s = vm.state
+    var now by remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        vm.refreshHourlySteps()
+        while (true) {
+            kotlinx.coroutines.delay(30_000)
+            now = System.currentTimeMillis()
+        }
+    }
+    val zone = ZoneId.systemDefault()
+    val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    val steps = if (s.stepsDay == today.toEpochDay()) s.stepsToday else 0
+    val glasses = Health.glasses(s, today.toEpochDay())
+    androidx.compose.foundation.layout.Column(
+        Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+            .testTag("health_page"),
+    ) {
+        BackRow("Today", onBack)
+        Text("Health", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(bottom = 10.dp))
+        TrailBar(vm, now)
+        Spacer(Modifier.height(10.dp))
+        GameCard { StepsSection(vm, today, steps, now) }
+        Spacer(Modifier.height(10.dp))
+        GameCard { WaterSection(vm, glasses) }
+        Spacer(Modifier.height(10.dp))
+        GameCard { SleepSection(vm, today) }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+

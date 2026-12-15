@@ -71,17 +71,26 @@ import androidx.compose.ui.unit.sp
 import com.monsterquest.app.GameViewModel
 
 enum class Tab(val label: String, val icon: GameIcon) {
-    QUESTS("Quests", GameIcon.QUESTS),
+    QUESTS("Today", GameIcon.QUESTS),
     HERO("Hero", GameIcon.HERO),
-    MONSTERS("Monsters", GameIcon.MONSTERS),
+    MONSTERS("Party", GameIcon.MONSTERS),
     MAP("Map", GameIcon.MAP),
     BAG("Bag", GameIcon.BAG),
     STORE("Store", GameIcon.STORE),
 }
 
-/** The bottom menu, left to right; the Hero button in the middle opens Hero and Monsters. */
-private val leftTabs = listOf(Tab.QUESTS, Tab.MAP)
-private val rightTabs = listOf(Tab.BAG, Tab.STORE)
+/**
+ * The bottom menu, left to right. Hero opens from the top of Party, and the
+ * Store sits in Bag beside your items.
+ */
+private val navTabs = listOf(Tab.QUESTS, Tab.MAP, Tab.MONSTERS, Tab.BAG)
+
+/** The menu button a screen belongs under. */
+private fun Tab.navParent(): Tab = when (this) {
+    Tab.HERO -> Tab.MONSTERS
+    Tab.STORE -> Tab.BAG
+    else -> this
+}
 
 @Composable
 fun AppRoot(vm: GameViewModel, initialTab: Tab = Tab.QUESTS, initialSettings: Boolean = false) {
@@ -350,11 +359,11 @@ private fun AppScreens(vm: GameViewModel, initialTab: Tab, initialSettings: Bool
         settingsOpen = false
         vm.openTarget = null
     }
-    // Back steps out of Settings, then from any tab to Quests; only Back on Quests leaves the app.
-    BackHandler(enabled = !settingsOpen && tab != Tab.QUESTS) { tab = Tab.QUESTS }
+    // Back steps out of Settings and Health, then from Hero to Party, then from any tab
+    // to Today; only Back on Today leaves the app.
+    BackHandler(enabled = !settingsOpen && tab != Tab.QUESTS) { tab = if (tab == Tab.HERO) Tab.MONSTERS else Tab.QUESTS }
     BackHandler(enabled = settingsOpen) { settingsOpen = false }
-    var heroMenu by remember { mutableStateOf(false) }
-    BackHandler(enabled = heroMenu) { heroMenu = false }
+    BackHandler(enabled = vm.healthPage && !settingsOpen) { vm.healthPage = false }
     val snackbar = remember { SnackbarHostState() }
     val msg = vm.message
     LaunchedEffect(msg) {
@@ -420,8 +429,8 @@ private fun AppScreens(vm: GameViewModel, initialTab: Tab, initialSettings: Bool
             NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                 val item: @Composable RowScope.(Tab) -> Unit = { t ->
                     NavigationBarItem(
-                        selected = tab == t && !settingsOpen,
-                        onClick = { tab = t; settingsOpen = false; heroMenu = false },
+                        selected = tab.navParent() == t && !settingsOpen,
+                        onClick = { tab = t; settingsOpen = false; vm.healthPage = false },
                         icon = { GIcon(t.icon, Modifier.size(24.dp)) },
                         label = { Text(t.label, maxLines = 1, softWrap = false, fontSize = 11.sp) },
                         colors = NavigationBarItemDefaults.colors(
@@ -431,13 +440,7 @@ private fun AppScreens(vm: GameViewModel, initialTab: Tab, initialSettings: Bool
                         ),
                     )
                 }
-                leftTabs.forEach { item(it) }
-                HeroMenuButton(
-                    current = tab.takeIf { (it == Tab.HERO || it == Tab.MONSTERS) && !settingsOpen },
-                    open = heroMenu,
-                    onToggle = { heroMenu = !heroMenu },
-                )
-                rightTabs.forEach { item(it) }
+                navTabs.forEach { item(it) }
             }
         },
     ) { padding ->
@@ -453,18 +456,32 @@ private fun AppScreens(vm: GameViewModel, initialTab: Tab, initialSettings: Bool
                 )
                 if (settingsOpen) {
                     SettingsScreen(vm) { settingsOpen = false }
+                } else if (vm.healthPage && tab == Tab.QUESTS) {
+                    HealthPage(vm) { vm.healthPage = false }
                 } else when (tab) {
                     Tab.QUESTS -> QuestsScreen(vm)
-                    Tab.HERO -> HeroScreen(vm)
-                    Tab.MONSTERS -> MonstersScreen(vm)
+                    Tab.HERO -> Column(Modifier.fillMaxSize()) {
+                        BackRow("Party", { tab = Tab.MONSTERS }, Modifier.padding(horizontal = 8.dp))
+                        Box(Modifier.weight(1f)) { HeroScreen(vm) }
+                    }
+                    Tab.MONSTERS -> Column(Modifier.fillMaxSize()) {
+                        PartyHeroCard(vm, { tab = Tab.HERO }, Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                        Box(Modifier.weight(1f)) { MonstersScreen(vm) }
+                    }
                     Tab.MAP -> MapScreen(vm)
-                    Tab.BAG -> BagScreen(vm)
-                    Tab.STORE -> StoreScreen(vm)
+                    Tab.BAG, Tab.STORE -> Column(Modifier.fillMaxSize()) {
+                        SegmentedTabs(
+                            listOf("Items", "Store"),
+                            if (tab == Tab.STORE) 1 else 0,
+                            { tab = if (it == 1) Tab.STORE else Tab.BAG },
+                            Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                        )
+                        Box(Modifier.weight(1f)) { if (tab == Tab.STORE) StoreScreen(vm) else BagScreen(vm) }
+                    }
                 }
             }
         }
     }
-    if (heroMenu) HeroMenuBubbles(onPick = { tab = it; settingsOpen = false; heroMenu = false }, onDismiss = { heroMenu = false })
     // Battery saver: black screen on top while the map keeps running underneath.
     if (vm.batterySaver) BatterySaverOverlay(vm)
     // Wild monsters that found you while walking in battery-saver mode (from any screen).
@@ -625,93 +642,6 @@ private fun SpoilsDialog(vm: GameViewModel) {
         },
         confirmButton = { TextButton(onClick = vm::dismissSpoils) { Text("Leave them") } },
     )
-}
-
-/** The raised middle button. Tap or hold it to choose Hero or Monsters. */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun RowScope.HeroMenuButton(current: Tab?, open: Boolean, onToggle: () -> Unit) {
-    val primary = MaterialTheme.colorScheme.primary
-    val lift by animateFloatAsState(if (open) 1.08f else 1f, label = "heroLift")
-    // Sized like its neighbours (the bar only sets a minimum height, so filling it would take the screen).
-    Column(
-        Modifier.weight(1f).align(Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            Modifier
-                .size(48.dp)
-                .graphicsLayer { scaleX = lift; scaleY = lift }
-                .clip(CircleShape)
-                .background(if (current != null || open) primary else primary.copy(alpha = 0.18f))
-                .border(2.dp, primary, CircleShape)
-                .combinedClickable(onClickLabel = "Choose Hero or Monsters", onLongClick = onToggle, onClick = onToggle)
-                .semantics { contentDescription = "Hero menu" },
-            contentAlignment = Alignment.Center,
-        ) {
-            GIcon(
-                if (open) GameIcon.CLOSE else (current ?: Tab.HERO).icon,
-                Modifier.size(26.dp),
-                if (current != null || open) MaterialTheme.colorScheme.onPrimary else primary,
-            )
-        }
-        Text(
-            current?.label ?: "Hero",
-            maxLines = 1,
-            softWrap = false,
-            fontSize = 11.sp,
-            color = if (current != null) primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 2.dp),
-        )
-    }
-}
-
-/** Hero and Monsters, popping up above the middle button. Tapping outside closes them. */
-@Composable
-private fun HeroMenuBubbles(onPick: (Tab) -> Unit, onDismiss: () -> Unit) {
-    val shown = remember { MutableTransitionState(false) }.apply { targetState = true }
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.6f))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
-    ) {
-        AnimatedVisibility(
-            visibleState = shown,
-            enter = fadeIn() + scaleIn(initialScale = 0.4f, transformOrigin = TransformOrigin(0.5f, 1f)) +
-                slideInVertically { it / 2 },
-            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 92.dp),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(36.dp)) {
-                listOf(Tab.HERO, Tab.MONSTERS).forEach { t ->
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable { onPick(t) }.padding(6.dp),
-                    ) {
-                        Box(
-                            Modifier
-                                .size(64.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surface)
-                                .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) { GIcon(t.icon, Modifier.size(30.dp), MaterialTheme.colorScheme.primary) }
-                        Text(
-                            t.label,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp,
-                            modifier = Modifier
-                                .padding(top = 6.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.surface)
-                                .padding(horizontal = 10.dp, vertical = 3.dp),
-                        )
-                    }
-                }
-            }
-        }
-    }
 }
 
 /** Before a fight against a lone foe: pick the monster who fights beside your hero; the rest wait on the bench. */

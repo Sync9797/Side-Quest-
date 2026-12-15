@@ -22,6 +22,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.border
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
@@ -109,7 +113,6 @@ fun QuestsScreen(vm: GameViewModel) {
     // Sorting only reruns when the tasks or the clock change, not on every step or map update.
     val tasks = state.tasks
     val pending = remember(tasks) { tasks.filter { !it.completed } }
-    val sections = remember(tasks, now) { Planner.sections(tasks, now) }
     val dueSoon = remember(pending, now) { pending.filter { Planner.isDueSoon(it, now) } }
     val done = remember(tasks) { tasks.filter { it.completed }.sortedByDescending { it.completedAtMs } }
 
@@ -119,17 +122,34 @@ fun QuestsScreen(vm: GameViewModel) {
     val scope = rememberCoroutineScope()
     val twoPane = useTwoPane()
 
-    val overview: @Composable () -> Unit = {
-        Column {
-            // Health (steps, water, and soon sleep): folds to one line so it stays out of the way.
-            HealthCard(vm, now)
+    val ordered = remember(tasks, now) { Planner.pressing(tasks, now) }
+    val missedEvents = remember(tasks, now) { pending.count { it.source == TaskSource.CALENDAR && Planner.isOverdue(it, now) } }
+
+    // The top of Today: the date, quests left with a bar per quest, and the health strip.
+    val top: @Composable () -> Unit = {
+        Column(Modifier.padding(top = 8.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(dateLine(now), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TodayHeader(vm, now)
+            HealthStrip(vm, now, onOpen = { vm.healthPage = true })
             if (com.monsterquest.core.Tutorial.active(vm.state)) FirstStepsCard(vm)
-            GoalsCard(vm)
-            MysteryCard(vm)
-            Spacer(Modifier.height(10.dp))
+            // Anything due within the hour is the first thing you see.
+            if (dueSoon.isNotEmpty()) DueSoonBanner(dueSoon, now)
+        }
+    }
+
+    // Add, plus the calendar buttons, under the list.
+    val actions: @Composable () -> Unit = {
+        Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.material3.Button(
+                onClick = { addTask = true },
+                modifier = Modifier.fillMaxWidth().height(50.dp).testTag("add_quest"),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.onSurface,
+                    contentColor = MaterialTheme.colorScheme.surface,
+                ),
+            ) { Text("+ Add a quest", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                // A task has no due date. Anything with a date goes on the calendar (in the calendar app).
-                SmallButton("+ Task", { addTask = true }, Modifier.weight(1f))
                 SmallButton(
                     "Calendar",
                     { if (!openCalendar(context)) vm.toast("No calendar app found.") },
@@ -138,7 +158,7 @@ fun QuestsScreen(vm: GameViewModel) {
                 )
                 // Pull the calendar in again now, in case the game has fallen behind.
                 SmallButton(
-                    if (vm.syncingCalendar) "Syncing…" else "Sync",
+                    if (vm.syncingCalendar) "Syncing…" else "Sync calendar",
                     {
                         if (hasCalendar) vm.syncCalendar() else calendarLauncher.launch(Manifest.permission.READ_CALENDAR)
                     },
@@ -158,15 +178,14 @@ fun QuestsScreen(vm: GameViewModel) {
                 },
                 fontSize = 12.sp,
                 color = if (limits.fullLeft > 0) MaterialTheme.colorScheme.onSurfaceVariant else HpYellow,
-                modifier = Modifier.padding(top = 6.dp),
             )
-            // Anything due within the hour is the first thing you see.
-            if (dueSoon.isNotEmpty()) {
-                Spacer(Modifier.height(10.dp))
-                DueSoonBanner(dueSoon, now)
-            }
+        }
+    }
+
+    // Goals, the week, the calendar and the rest: below the list on a phone, beside it unfolded.
+    val more: @Composable () -> Unit = {
+        Column {
             if (!hasCalendar) {
-                Spacer(Modifier.height(10.dp))
                 GameCard(border = MpBlue) {
                     IconText(GameIcon.CALENDAR, "Sync your calendar", tint = MpBlue, bold = true)
                     Text(
@@ -177,22 +196,28 @@ fun QuestsScreen(vm: GameViewModel) {
                     Spacer(Modifier.height(6.dp))
                     SmallButton("Connect calendar", { calendarLauncher.launch(Manifest.permission.READ_CALENDAR) }, Modifier.fillMaxWidth())
                 }
-            } else if (vm.syncingCalendar) {
-                Text("Syncing calendar…", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+                Spacer(Modifier.height(10.dp))
             }
+            GoalsCard(vm)
+            MysteryCard(vm)
             Spacer(Modifier.height(10.dp))
-            // This week's goal first, then the calendar.
             WeeklyCard(vm)
             Spacer(Modifier.height(10.dp))
             DashboardCard(vm, selectedDay = selectedDay) { day ->
                 selectedDay = if (selectedDay == day) null else day
-                // On a phone the list is below the calendar: bring the day's quests into view.
-                if (!twoPane && selectedDay != null) scope.launch { listState.animateScrollToItem(2) }
+                // On a phone the list is above the calendar: bring the day's quests into view.
+                if (!twoPane && selectedDay != null) scope.launch { listState.animateScrollToItem(1) }
             }
             Spacer(Modifier.height(10.dp))
             FocusCard(vm)
             Spacer(Modifier.height(10.dp))
+            MysteriesFold(vm)
+            Spacer(Modifier.height(24.dp))
         }
+    }
+
+    val row: @Composable (QuestTask) -> Unit = { task ->
+        QuestRow(task, now, onClick = { editing = task }, onComplete = { vm.completeTask(task.id) }, onDelete = { vm.deleteTask(task.id) })
     }
 
     fun LazyListScope.taskList() {
@@ -205,89 +230,74 @@ fun QuestsScreen(vm: GameViewModel) {
                     Text("Nothing on this day.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 8.dp))
                 }
             }
-            items(view.due, key = { it.id }, contentType = { "quest" }) { task ->
-                QuestRow(task, now, onClick = { editing = task }, onComplete = { vm.completeTask(task.id) }, onDelete = { vm.deleteTask(task.id) })
-            }
+            items(view.due, key = { it.id }, contentType = { "quest" }) { row(it) }
             if (view.completed.isNotEmpty()) {
                 item(key = "day_done") { SectionTitle("Completed (${view.completed.size})") }
                 items(view.completed, key = { "dd_" + it.id }, contentType = { "done" }) { DoneLine(it) }
             }
             return
         }
-        // Scheduled: everything with a due date (or a calendar time), grouped by when.
-        val scheduled = sections.filter { it.group != Planner.Group.NO_DATE }
-        val tasks = sections.firstOrNull { it.group == Planner.Group.NO_DATE }?.tasks.orEmpty()
         if (pending.isEmpty()) {
             item(key = "empty") {
                 Text(
-                    "No quests yet. Add a task, or add events in your calendar and sync so they become quests.",
+                    "No quests yet. Add one below, or sync your calendar so its events become quests.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
         }
-        // Daily reminders (gentle alarms), then tasks, then the calendar.
+        // Daily reminders (gentle alarms) first: they ring at set times.
         item(key = "reminders") { RemindersSection(vm, now) }
-        // Tasks first: things without a due date (only shown when there are some), then the calendar.
-        if (tasks.isNotEmpty()) {
-            item(key = "tasks_header") {
-                Column(Modifier.padding(top = 4.dp)) {
-                    SectionTitle("Tasks (${tasks.size})")
-                    Text("No due date: get to them whenever you can.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Then every quest, most pressing first: the top three, then the rest of today, then what's coming up.
+        val forToday = ordered.filter { Planner.urgency(it, now) < 5 }
+        val later = ordered.filter { Planner.urgency(it, now) >= 5 }
+        if (forToday.isNotEmpty()) {
+            item(key = "pressing_header") {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                    ListLabel("MOST PRESSING", Modifier.weight(1f))
+                    if (missedEvents > 0) TextButton(onClick = { vm.closeMissed() }) { Text("Clear $missedEvents missed", fontSize = 12.sp) }
                 }
             }
-            items(tasks, key = { it.id }, contentType = { "quest" }) { task ->
-                QuestRow(task, now, onClick = { editing = task }, onComplete = { vm.completeTask(task.id) }, onDelete = { vm.deleteTask(task.id) })
+            items(forToday.take(3), key = { it.id }, contentType = { "quest" }) { row(it) }
+            if (forToday.size > 3) {
+                item(key = "today_header") { ListLabel("LATER TODAY", Modifier.padding(top = 12.dp)) }
+                items(forToday.drop(3), key = { it.id }, contentType = { "quest" }) { row(it) }
             }
         }
-        if (scheduled.isNotEmpty()) {
-            item(key = "active_header") { SectionTitle("Scheduled (${scheduled.sumOf { it.tasks.size }})") }
-        }
-        scheduled.forEach { sec ->
-            item(key = "sec_${sec.group}") {
-                // Missed calendar events can all be cleared at once (your own to-dos stay).
-                val missed = if (sec.group == Planner.Group.OVERDUE) sec.tasks.count { it.source == TaskSource.CALENDAR } else 0
-                GroupHeader(sec.group, sec.tasks.size, clearMissed = missed, onClearMissed = { vm.closeMissed() })
-            }
-            items(sec.tasks, key = { it.id }, contentType = { "quest" }) { task ->
-                QuestRow(task, now, onClick = { editing = task }, onComplete = { vm.completeTask(task.id) }, onDelete = { vm.deleteTask(task.id) })
-            }
+        if (later.isNotEmpty()) {
+            item(key = "later_header") { ListLabel("COMING UP", Modifier.padding(top = 12.dp)) }
+            items(later, key = { it.id }, contentType = { "quest" }) { row(it) }
         }
         item(key = "done_header") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SectionTitle("Completed (${done.size})")
-                Spacer(Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                ListLabel("DONE (${done.size})", Modifier.weight(1f))
                 TextButton(onClick = { showDone = !showDone }) { Text(if (showDone) "Hide" else "Show") }
             }
         }
         if (showDone) items(done.take(50), key = { "done_" + it.id }, contentType = { "done" }) { DoneLine(it) }
-        item(key = "mysteries") { MysteriesFold(vm) }
-        item(key = "bottom") { Spacer(Modifier.height(24.dp)) }
+        item(key = "actions") { actions() }
     }
 
-    // Phones: one scrolling column. Unfolded and tablets: calendar and dashboard on
-    // the left, the quest list on the right (split at the hinge on a book-style fold).
+    // Phones: one scrolling column, the list first. Unfolded and tablets: the list
+    // on the left, goals and the calendar on the right (split at the hinge on a book-style fold).
     AdaptivePanes(
-        firstWeight = 0.46f,
+        firstWeight = 0.54f,
         compact = {
-            LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                // A single screen (a closed phone) keeps just the welcome header.
-                item(key = "welcome") { WelcomeHeader(vm, now) }
-                item(key = "overview") { overview() }
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp).testTag("today_list")) {
+                item(key = "top") { top() }
                 taskList()
+                item(key = "more") { more() }
             }
         },
-        // Big screens: a welcome header over the left pane, the to-do and events header over the right.
         first = {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 8.dp)) {
-                WelcomeHeader(vm, now)
-                overview()
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(start = 16.dp, end = 8.dp).testTag("today_list")) {
+                item(key = "top") { top() }
+                taskList()
             }
         },
         second = {
-            LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(start = 8.dp, end = 16.dp)) {
-                item(key = "agenda") { AgendaHeader(vm, now) { addTask = true } }
-                taskList()
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 16.dp, top = 8.dp)) {
+                more()
             }
         },
     )
@@ -384,7 +394,7 @@ private fun DayHeader(epochDay: Long, count: Int, onShowAll: () -> Unit) {
 }
 
 @Composable
-private fun DoneLine(task: QuestTask) {
+internal fun DoneLine(task: QuestTask) {
     Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         GIcon(GameIcon.CHECK, Modifier.size(14.dp), Mint)
         Spacer(Modifier.width(6.dp))
@@ -421,7 +431,7 @@ private fun dueText(task: QuestTask, now: Long): String? {
 internal fun QuestRow(task: QuestTask, now: Long, onClick: () -> Unit, onComplete: () -> Unit, onDelete: () -> Unit) {
     val soon = Planner.isDueSoon(task, now) || (task.source == TaskSource.CALENDAR && Planner.groupOf(task, now) == Planner.Group.HAPPENING)
     val overdue = Planner.isOverdue(task, now)
-    // Due within the hour: an amber border that gently pulses. Overdue: red.
+    // Due within the hour: the check gently pulses amber. Overdue: red.
     val pulse = if (soon && !overdue) Modifier.pulsingBorder(HpYellow) else Modifier
     // Minutes until a new to-do pays (null: it pays now).
     val waitMin = if (task.source == TaskSource.MANUAL && !task.completed) {
@@ -452,39 +462,54 @@ internal fun QuestRow(task: QuestTask, now: Long, onClick: () -> Unit, onComplet
             dismissButton = { TextButton(onClick = { confirmEarly = false }) { Text("Wait") } },
         )
     }
-    GameCard(Modifier.padding(vertical = 4.dp).then(pulse).clickable(onClick = onClick), border = if (overdue) HpRed else null) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // Priority stripe.
-            Box(Modifier.width(4.dp).height(44.dp).clip(RoundedCornerShape(2.dp)).background(task.priority.color()))
-            Spacer(Modifier.width(10.dp))
+    val complete = { if (waitMin != null) confirmEarly = true else onComplete() }
+    Column {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(onClickLabel = "Edit", onClick = onClick)
+                .padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // The round check: tap to finish. It pulses amber when due within the hour.
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .clickable(onClickLabel = "Complete ${task.title}", onClick = complete)
+                    .testTag("complete_${task.id}"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier
+                        .size(26.dp)
+                        .then(pulse)
+                        .border(2.dp, if (overdue) HpRed else MaterialTheme.colorScheme.onSurface, androidx.compose.foundation.shape.CircleShape),
+                )
+            }
+            Spacer(Modifier.width(6.dp))
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (task.priority == Priority.HIGH) {
-                        Text("!", color = HpRed, fontWeight = FontWeight.Black, fontSize = 16.sp)
-                        Spacer(Modifier.width(4.dp))
-                    }
-                    Text(task.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-                dueText(task, now)?.let {
+                Text(task.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val sub = listOfNotNull(
+                    dueText(task, now),
+                    if (task.source == TaskSource.CALENDAR) task.calendarName ?: "Calendar" else null,
+                    if (task.priority == Priority.HIGH) "High" else if (task.priority == Priority.LOW) "Low" else null,
+                ).joinToString(" · ")
+                if (sub.isNotEmpty()) {
                     Text(
-                        it,
-                        fontSize = 12.sp,
-                        fontWeight = if (soon || overdue) FontWeight.Bold else FontWeight.Normal,
+                        sub,
+                        fontSize = 13.sp,
+                        fontWeight = if (soon || overdue) FontWeight.SemiBold else FontWeight.Normal,
                         color = when {
                             overdue -> HpRed
                             soon -> HpYellow
-                            else -> MpBlue
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
                         },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-                val sub = buildList {
-                    if (task.source == TaskSource.CALENDAR) add(task.calendarName ?: "Calendar")
-                    if (task.priority != Priority.NORMAL) add("${task.priority.label} priority")
-                    add(task.difficulty.label)
-                    add("+${task.difficulty.xp} XP")
-                    add("+${task.difficulty.gold} gold")
-                }.joinToString(" • ")
-                Text(sub, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 // A brand-new to-do only pays out once it's been around a little while.
                 if (waitMin != null) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
@@ -494,14 +519,15 @@ internal fun QuestRow(task: QuestTask, now: Long, onClick: () -> Unit, onComplet
                     }
                 }
             }
+            Text("+${task.difficulty.xp}", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Gold, modifier = Modifier.semantics { contentDescription = "${task.difficulty.xp} XP" })
             // Close a quest you won't get done (asks first).
             if (!task.completed) {
-                TextButton(onClick = { confirmClose = true }, contentPadding = PaddingValues(4.dp)) {
-                    GIcon(GameIcon.CLOSE, Modifier.size(16.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = { confirmClose = true }, contentPadding = PaddingValues(4.dp), modifier = Modifier.semantics { contentDescription = "Close quest" }) {
+                    GIcon(GameIcon.CLOSE, Modifier.size(14.dp), MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            SmallButton("Done", { if (waitMin != null) confirmEarly = true else onComplete() })
         }
+        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline)
     }
 }
 
@@ -522,7 +548,7 @@ private fun Modifier.pulsingBorder(color: androidx.compose.ui.graphics.Color): M
             color.copy(alpha = alpha.value),
             topLeft = androidx.compose.ui.geometry.Offset(w / 2, w / 2),
             size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.minDimension / 2),
             style = androidx.compose.ui.graphics.drawscope.Stroke(w),
         )
     }
@@ -548,7 +574,7 @@ private fun quickDue(kind: Int, now: Long): Long {
 
 /** Add a to-do, or edit one: name, priority, difficulty and due date. Calendar quests can only change priority. */
 @Composable
-private fun QuestEditor(
+internal fun QuestEditor(
     task: QuestTask?,
     /** A new task: no due date, so the date picker is hidden. */
     asTask: Boolean = false,
@@ -683,4 +709,13 @@ fun openCalendar(context: Context): Boolean {
         }
     }
     return false
+}
+
+/** "Tuesday, Dec 15". */
+private fun dateLine(nowMs: Long): String = SimpleDateFormat("EEEE, MMM d", Locale.getDefault()).format(nowMs)
+
+/** A small capital label over part of a list ("MOST PRESSING"). */
+@Composable
+internal fun ListLabel(text: String, modifier: Modifier = Modifier) {
+    Text(text, fontSize = 11.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier.padding(vertical = 4.dp))
 }

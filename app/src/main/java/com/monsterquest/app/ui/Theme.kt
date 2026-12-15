@@ -15,6 +15,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontVariation
+import com.monsterquest.app.R
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.text.font.FontWeight
@@ -22,10 +25,9 @@ import com.monsterquest.core.ColorStyle
 import com.monsterquest.core.ThemeMode
 
 /**
- * The game's accent colors. Dark mode keeps the Questbound palette (deep
- * teal panels, warm gold, soft mint); light mode uses deeper versions that
- * read well on parchment; Material You swaps gold and mint for the system's
- * own accent colors.
+ * The game's accent colors (the Quest Log look): cobalt for things you can
+ * tap, amber for gold and XP, green for health. Material You swaps gold and
+ * mint for the system's own accent colors.
  */
 data class GamePalette(
     val gold: Color,
@@ -44,15 +46,15 @@ data class GamePalette(
 )
 
 private val DarkPalette = GamePalette(
-    gold = Color(0xFFEBC678), mint = Color(0xFF9CD2BD), hpGreen = Color(0xFF8FD4AE), hpYellow = Color(0xFFE9CB83),
-    hpRed = Color(0xFFF2A198), mpBlue = Color(0xFF9CBFE4), xpPurple = Color(0xFFC3A6F0), bossRed = Color(0xFFE88A7E),
-    silver = Color(0xFFC0C7D1), line = Color(0xFF2A4042), onAccent = Color(0xFF0D171A), dark = true,
+    gold = Color(0xFFE8B860), mint = Color(0xFF7BD3A6), hpGreen = Color(0xFF7BD3A6), hpYellow = Color(0xFFE8C46B),
+    hpRed = Color(0xFFF2A198), mpBlue = Color(0xFF9DB4FF), xpPurple = Color(0xFFC3A6F0), bossRed = Color(0xFFE88A7E),
+    silver = Color(0xFFC0C7D1), line = Color(0xFF2C313A), onAccent = Color(0xFF15120A), dark = true,
 )
 
 private val LightPalette = GamePalette(
-    gold = Color(0xFF9A6A12), mint = Color(0xFF2E7D63), hpGreen = Color(0xFF2E8B57), hpYellow = Color(0xFFA86B00),
-    hpRed = Color(0xFFC0392B), mpBlue = Color(0xFF2F6DB0), xpPurple = Color(0xFF7046B8), bossRed = Color(0xFFB53A2E),
-    silver = Color(0xFF6B7480), line = Color(0xFFC9D2CE), onAccent = Color(0xFFFFFFFF), dark = false,
+    gold = Color(0xFF9A5A00), mint = Color(0xFF1E8E5A), hpGreen = Color(0xFF1E8E5A), hpYellow = Color(0xFFA86B00),
+    hpRed = Color(0xFFB3261E), mpBlue = Color(0xFF2F5BEA), xpPurple = Color(0xFF7046B8), bossRed = Color(0xFFB53A2E),
+    silver = Color(0xFF6B6E73), line = Color(0xFFD5D6D0), onAccent = Color(0xFFFFFFFF), dark = false,
 )
 
 /** The palette in use; set by [MonsterQuestTheme] (the color names below read it). */
@@ -90,40 +92,49 @@ fun typeColor(e: com.monsterquest.core.Element): Color = when (e) {
     com.monsterquest.core.Element.MYTHICAL -> Color(0xFF6A4E9A)
 }
 
+/** Quest Log, dark: near-black ink with a soft cobalt accent. */
 private val DarkScheme = darkColorScheme(
-    primary = DarkPalette.gold,
-    onPrimary = Color(0xFF263027),
+    primary = Color(0xFF9DB4FF),
+    onPrimary = Color(0xFF0E1630),
+    primaryContainer = Color(0xFF243566),
+    onPrimaryContainer = Color(0xFFDDE4FF),
     secondary = DarkPalette.mint,
-    onSecondary = Color(0xFF14292A),
+    onSecondary = Color(0xFF0B2117),
     tertiary = DarkPalette.mint,
-    background = Color(0xFF0D171A),
-    onBackground = Color(0xFFEEEADE),
-    surface = Color(0xFF142327),
-    onSurface = Color(0xFFEEEADE),
-    surfaceVariant = Color(0xFF1B2E32),
-    onSurfaceVariant = Color(0xFFA0B2AE),
+    background = Color(0xFF101215),
+    onBackground = Color(0xFFE8EAED),
+    surface = Color(0xFF171A1F),
+    onSurface = Color(0xFFE8EAED),
+    surfaceVariant = Color(0xFF20242B),
+    onSurfaceVariant = Color(0xFFA9B0BA),
+    surfaceContainer = Color(0xFF1B1F25),
     outline = DarkPalette.line,
-    secondaryContainer = Color(0xFF25413D),
-    onSecondaryContainer = Color(0xFFBCE5D1),
+    outlineVariant = DarkPalette.line,
+    secondaryContainer = Color(0xFF1F3A2E),
+    onSecondaryContainer = Color(0xFFBDEBD3),
     error = DarkPalette.hpRed,
 )
 
-/** Parchment and ink, with the same gold and teal accents. */
+/** Quest Log, light: warm off-white paper, near-black ink, one cobalt accent. */
 private val LightScheme = lightColorScheme(
-    primary = Color(0xFFB07D1E),
+    primary = Color(0xFF2F5BEA),
     onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFDCE5FF),
+    onPrimaryContainer = Color(0xFF0E2A80),
     secondary = LightPalette.mint,
     onSecondary = Color(0xFFFFFFFF),
     tertiary = LightPalette.mint,
-    background = Color(0xFFF4F0E6),
-    onBackground = Color(0xFF1C2627),
-    surface = Color(0xFFFFFBF3),
-    onSurface = Color(0xFF1C2627),
-    surfaceVariant = Color(0xFFE9E3D4),
-    onSurfaceVariant = Color(0xFF586462),
+    background = Color(0xFFF7F7F4),
+    onBackground = Color(0xFF17181A),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF17181A),
+    surfaceVariant = Color(0xFFEEEFEA),
+    onSurfaceVariant = Color(0xFF4A4D52),
+    surfaceContainer = Color(0xFFF1F1EE),
     outline = LightPalette.line,
-    secondaryContainer = Color(0xFFD3ECE1),
-    onSecondaryContainer = Color(0xFF123B2F),
+    outlineVariant = LightPalette.line,
+    secondaryContainer = Color(0xFFD5EEDF),
+    onSecondaryContainer = Color(0xFF0E3B25),
     error = LightPalette.hpRed,
 )
 
@@ -136,12 +147,27 @@ private fun dynamicPalette(scheme: ColorScheme, dark: Boolean): GamePalette =
         onAccent = scheme.onPrimary,
     )
 
-/** Serif headings like Questbound; the rest stays in the system sans-serif. */
+/** IBM Plex Sans for reading; Bricolage Grotesque for headings and big numbers. */
+private fun plex(weight: FontWeight) = Font(
+    R.font.plex_sans, weight,
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
+)
+private fun bricolage(weight: FontWeight) = Font(
+    R.font.bricolage, weight,
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
+)
+val PlexSans = FontFamily(plex(FontWeight.Normal), plex(FontWeight.Medium), plex(FontWeight.SemiBold), plex(FontWeight.Bold))
+val Display = FontFamily(bricolage(FontWeight.Medium), bricolage(FontWeight.SemiBold), bricolage(FontWeight.Bold))
+
 private val Type = Typography().let { t ->
+    fun TextStyle.body() = copy(fontFamily = PlexSans)
+    fun TextStyle.head(w: FontWeight = FontWeight.Bold) = copy(fontFamily = Display, fontWeight = w, letterSpacing = (-0.01).em)
     t.copy(
-        headlineSmall = t.headlineSmall.copy(fontFamily = FontFamily.Serif),
-        titleLarge = t.titleLarge.copy(fontFamily = FontFamily.Serif),
-        titleMedium = t.titleMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Normal),
+        displayLarge = t.displayLarge.head(), displayMedium = t.displayMedium.head(), displaySmall = t.displaySmall.head(),
+        headlineLarge = t.headlineLarge.head(), headlineMedium = t.headlineMedium.head(), headlineSmall = t.headlineSmall.head(),
+        titleLarge = t.titleLarge.head(), titleMedium = t.titleMedium.head(FontWeight.SemiBold), titleSmall = t.titleSmall.body(),
+        bodyLarge = t.bodyLarge.body(), bodyMedium = t.bodyMedium.body(), bodySmall = t.bodySmall.body(),
+        labelLarge = t.labelLarge.body(), labelMedium = t.labelMedium.body(), labelSmall = t.labelSmall.body(),
     ).let { ty ->
         // Line height in proportion to the text size: the default 24sp line made
         // small (11-13sp) text look double-spaced on every screen.

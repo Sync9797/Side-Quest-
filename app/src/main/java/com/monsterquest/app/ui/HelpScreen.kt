@@ -151,7 +151,10 @@ private val topics = listOf(
             ),
             section(
                 "Getting around",
-                "The menu at the bottom: Quests (Home), Map, Bag and Store, with the Hero button in the middle (tap or hold it for your Hero or your Monsters).",
+                "The menu at the bottom: Today, Map, Party and Bag. Party has your hero on top (tap it for the Hero screen) and your monsters below. The Store is in Bag, next to Items. Settings and Help are behind the gear at the top.",
+                "Today puts your most pressing quests first: overdue, then due soonest, then High priority. The bar under the heading fills in as you finish them, and the health strip (steps, sleep, water) opens the Health page.",
+                "On the Map, the sheet at the bottom shows your top three quests and today's trail; drag it up for every quest, or switch to Nearby. Unfolded, it sits beside the map.",
+                "The trail: walk ${com.monsterquest.core.Trail.STOPS[0].label}, ${com.monsterquest.core.Trail.STOPS[1].label}, ${com.monsterquest.core.Trail.STOPS[2].label} and ${com.monsterquest.core.Trail.STOPS[3].label} steps in a day for gold, a Potion, Binding Crystals and a Monster Treat. Steps from Health Connect (your phone, watch or tracker) count, and so do workouts. Claim on the map or the Health page; it starts again at midnight.",
                 "The top bar shows your level, gold and torches. The battery button turns on the battery saver (see Walking).",
                 "New things explain themselves: a tip card appears the first time you meet a dungeon, an egg, a bond and more (tap Got it). After each update, a What's new card lists what changed. Search this Help for any word with the box at the top.",
                 "Game updates (Settings): a notification when your adventure team is back, a rare visitor is about to leave, or an egg is ready. At most 3 a day, never from 10 PM to 8 AM. If the game ever crashes, Settings keeps the report on your phone so you can share it.",
@@ -292,7 +295,7 @@ private val topics = listOf(
             section(
                 "Moves and types",
                 "Each monster has 4 moves with limited uses (each rests back a use every turn it isn't used). Hold a move to see its details.",
-                "Seven types, each strong against two and weak to two (the Type chart on the Monsters tab). Super-effective hits do 1.5x. A move of the monster's own type (STAB) also hits 1.5x.",
+                "Seven types, each strong against two and weak to two (the Type chart on the Party tab). Super-effective hits do 1.5x. A move of the monster's own type (STAB) also hits 1.5x.",
                 "Statuses show on the fighter's picture: sleep (Zz), shock (bolt), poison, burn and frostbite.",
                 "While a status lasts it weakens the fighter: a burn cuts physical Attack to 75%, a shock halves Speed (and 1 turn in 4 it can't move), poison cuts Defense to 80% and stings each turn. A sleeper mostly loses its turns, but 1 time in 5 it lashes out in its sleep anyway.",
             ),
@@ -330,7 +333,7 @@ private val topics = listOf(
             ),
             section(
                 "Team synergy",
-                "Some types fight better together. With both types somewhere in your party or swap slots, every monster of yours gets a boost: Storm Front (Water + Electric, +5% Speed), Magma Core (Fire + Earth, +5% Defense), Miasma (Gas + Corrupt, +5% Attack), Wildfire (Fire + Flight, +5% Attack) and Tailwind (Flight + Gas, +5% Speed). Your synergies show above the party on the Monsters tab.",
+                "Some types fight better together. With both types somewhere in your party or swap slots, every monster of yours gets a boost: Storm Front (Water + Electric, +5% Speed), Magma Core (Fire + Earth, +5% Defense), Miasma (Gas + Corrupt, +5% Attack), Wildfire (Fire + Flight, +5% Attack) and Tailwind (Flight + Gas, +5% Speed). Your synergies show above the party on the Party tab.",
             ),
             section(
                 "Skills, genders and the Journal",
@@ -376,7 +379,7 @@ private val topics = listOf(
                 "Gear",
                 "Armor comes in five slots, with at least two kinds each: body (Plate for Warriors, Leather for Rogues, Robe for Mages), head (Hood or Helm), back (Cloak or Mantle, or a rare Furcloak with a fur collar that only dungeon champions carry), legs (Greaves or Leggings) and feet (Boots or Sandals). Each kind suits certain classes, which get +20% from it.",
                 "Weapons and armor of your class get +20% and extra stats by rarity. Better materials turn up as you level; diamond is always rare. Smelt gear for parts (Normal 2, Rare 3, Epic 5, Legendary 7) and forge new gear from parts: 5 parts plus gold that grows with your level (60 + 6 per level), a little more than forged gear sells for.",
-                "Adventures (Monsters tab) send a team to real places for gold, items and sometimes eggs while you're away.",
+                "Adventures (Party tab) send a team to real places for gold, items and sometimes eggs while you're away.",
             ),
         ),
     ),

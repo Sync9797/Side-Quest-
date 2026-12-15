@@ -418,6 +418,10 @@ data class GameState(
     /** Workout steps counted on [workoutDay] (capped at [Workouts.DAILY_CAP]). */
     val workoutStepsToday: Int = 0,
     val workoutDay: Long = 0,
+    /** Epoch day of [trailClaimed] (see [Trail]). */
+    val trailDay: Long? = null,
+    /** Trail stops claimed on [trailDay]. */
+    val trailClaimed: Int = 0,
     /** Species pinned in the Journal (see [Wanted]). */
     val wanted: Set<String> = emptySet(),
     /** This week's mystery monster (see [Mystery]). */

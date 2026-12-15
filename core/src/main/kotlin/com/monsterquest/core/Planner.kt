@@ -64,6 +64,45 @@ object Planner {
             .toSortedMap()
             .map { (g, ts) -> Section(g, if (g == Group.OVERDUE || g == Group.SOON || g == Group.HAPPENING) ts.sortedBy { it.dueAt } else ts.sortedWith(order)) }
 
+    /**
+     * How pressing a quest is (lower is more pressing): overdue, then due
+     * within the hour, then later today, then High priority with no date,
+     * then other undated tasks, then anything due after today.
+     */
+    fun urgency(t: QuestTask, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): Int = when (groupOf(t, nowMs, zone)) {
+        Group.OVERDUE -> 0
+        Group.HAPPENING, Group.SOON -> 1
+        Group.TODAY -> 2
+        Group.NO_DATE -> if (t.priority == Priority.HIGH) 3 else 4
+        else -> 5
+    }
+
+    /**
+     * Every open quest, most pressing first (see [urgency]); within a level,
+     * soonest due, then higher priority, then the bigger reward.
+     */
+    fun pressing(tasks: List<QuestTask>, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): List<QuestTask> =
+        tasks.filter { !it.completed }.sortedWith(
+            compareBy<QuestTask> { urgency(it, nowMs, zone) }
+                .thenBy { it.dueAt ?: Long.MAX_VALUE }
+                .thenByDescending { it.priority.ordinal }
+                .thenByDescending { it.difficulty.xp }
+                .thenBy { it.title.lowercase() },
+        )
+
+    /** Today at a glance: quests done today, and those still open for today (overdue, due today, or undated). */
+    data class Today(val done: Int, val left: Int) {
+        val total: Int get() = done + left
+    }
+
+    fun today(tasks: List<QuestTask>, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): Today {
+        val day = dayOf(nowMs, zone)
+        return Today(
+            done = tasks.count { t -> t.completedAtMs?.let { dayOf(it, zone) } == day },
+            left = tasks.count { !it.completed && urgency(it, nowMs, zone) < 5 },
+        )
+    }
+
     private fun dayOf(ms: Long, zone: ZoneId) = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate().toEpochDay()
 
     /** One calendar day's quests: what's due (or starts) that day, then what was completed that day. */

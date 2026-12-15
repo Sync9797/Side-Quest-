@@ -77,7 +77,7 @@ fun LootBoxSection(vm: GameViewModel) {
     }
     if (s.lootBoxes.isEmpty()) {
         Text(
-            "No boxes yet. Win a phone-free session on the Quests tab.",
+            "No boxes yet. Win a phone-free session on the Today tab.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(vertical = 6.dp),
         )

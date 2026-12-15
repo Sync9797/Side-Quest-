@@ -85,7 +85,7 @@ fun BootSplash(heroName: String, durationMs: Int = 1_600, onDone: () -> Unit) {
                 color = SplashGold,
                 fontSize = 34.sp,
                 fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Serif,
+                fontFamily = Display,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(4.dp))
