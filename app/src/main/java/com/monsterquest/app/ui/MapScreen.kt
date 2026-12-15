@@ -18,6 +18,7 @@ import com.monsterquest.app.ui.art.MonsterArt
 import com.monsterquest.app.ui.art.ThugArt
 import com.monsterquest.app.ui.art.IconText
 import com.monsterquest.app.ui.art.color
+import com.monsterquest.app.ui.art.markerColor
 import com.monsterquest.app.ui.art.icon
 import com.monsterquest.app.ui.art.GameIcon
 import com.monsterquest.app.ui.art.GIcon
@@ -348,7 +349,7 @@ fun MapScreen(vm: GameViewModel) {
                     }
                     dens.forEach { den ->
                         add(MapSprite("dn:${den.id}", den.lat, den.lon, sprite("den_${den.species.element}", 56, 48) { c, w, h -> drawDenOn(c, w, h, den.species.element) }, 56, 48, anchorY = 0.93f,
-                            marker = MapMarker(MarkerShape.CIRCLE, den.species.element.color())) { pick = MapPick.DenPick(den) })
+                            marker = MapMarker(MarkerShape.CIRCLE, den.species.element.markerColor())) { pick = MapPick.DenPick(den) })
                     }
                     villains.forEach { v ->
                         val isVillain = v.tier == VillainTier.VILLAIN

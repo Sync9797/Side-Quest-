@@ -225,6 +225,23 @@ fun Element.icon(): GameIcon = when (this) {
 
 fun Element.color(): Color = Color(palette(this).light)
 
+/**
+ * A bold colour per element for small map shapes (dens zoomed out), strong
+ * enough to read on the light and dark maps, and kept apart from the other
+ * shapes' colours (shrine purple, foe red, trader gold, nomad blue).
+ */
+fun Element.markerColor(): Color = when (this) {
+    Element.FIRE -> Color(0xFFEA580C)
+    Element.ELECTRIC -> Color(0xFFEAB308)
+    Element.FLIGHT -> Color(0xFF0EA5E9)
+    Element.WATER -> Color(0xFF1D4ED8)
+    Element.GAS -> Color(0xFF65A30D)
+    Element.CORRUPT -> Color(0xFFC026D3)
+    Element.EARTH -> Color(0xFF92400E)
+    Element.NEUTRAL -> Color(0xFF64748B)
+    Element.MYTHICAL -> Color(0xFF0D9488)
+}
+
 fun Item.icon(): GameIcon = when (this) {
     Item.POTION -> GameIcon.POTION
     Item.GREATER_POTION, Item.EXPERT_POTION, Item.MASTER_POTION -> GameIcon.GREATER_POTION
