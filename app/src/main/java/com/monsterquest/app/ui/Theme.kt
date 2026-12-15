@@ -148,10 +148,12 @@ private fun dynamicPalette(scheme: ColorScheme, dark: Boolean): GamePalette =
     )
 
 /** IBM Plex Sans for reading; Bricolage Grotesque for headings and big numbers. */
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
 private fun plex(weight: FontWeight) = Font(
     R.font.plex_sans, weight,
     variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
 )
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
 private fun bricolage(weight: FontWeight) = Font(
     R.font.bricolage, weight,
     variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
