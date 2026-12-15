@@ -1,5 +1,6 @@
 package com.monsterquest.app.ui
 
+import android.content.res.Configuration
 import androidx.compose.ui.graphics.asImageBitmap
 import com.monsterquest.app.ui.art.ArtQuality
 import com.monsterquest.app.Haptics
@@ -84,6 +85,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -478,7 +480,8 @@ fun MapScreen(vm: GameViewModel) {
     }
     AdaptivePanes(
         // Unfolded: the quest list docked on the left, the map on the right.
-        firstWeight = 0.45f,
+        // Half and half in landscape; 45/55 in portrait, where the map needs the room.
+        firstWeight = if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) 0.5f else 0.45f,
         // A phone: the map, with the quest sheet over its bottom edge.
         compact = { mapPane(true) { MapQuestSheet(vm, now, nearbyList) { sheetPx = it } } },
         first = {
