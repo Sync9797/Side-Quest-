@@ -354,6 +354,28 @@ abstract class ScreenshotBase(private val device: String) {
         shot("06_map") { AppRoot(v, Tab.MAP) }
     }
 
+    /** Route here asks how to get there: walk in the game, or open a map app. */
+    @Test fun routeChoice() {
+        val v = vm()
+        shot("06g_route_choice", content = onBackground {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) {
+                com.monsterquest.app.ui.WalkHereButton(v, 40.7590, -73.9845, "Hollow Den")
+            }
+        })
+        rule.onNodeWithTag("route_here").performClick()
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        rule.mainClock.advanceTimeBy(300)
+        rule.waitForIdle()
+        capture("06g_route_choice", 300)
+        rule.onNodeWithTag("route_choice").assertExists()
+        rule.onNodeWithText("Open in a map app").assertExists()
+        rule.onNodeWithText("Walk in Side Quest").performClick()
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        rule.mainClock.advanceTimeBy(300)
+        rule.waitForIdle()
+        assert(v.walkRoute?.label == "Hollow Den")
+    }
+
     /** Zoomed out: places show as small shapes instead of their pictures. */
     @Test fun mapFar() {
         shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)

@@ -784,7 +784,7 @@ private fun PlaceTitle(icon: GameIcon, title: String, color: Color, subtitle: St
  * hands off to any map app on the phone (Google Maps, Waze, ...).
  */
 @Composable
-private fun WalkHereButton(vm: GameViewModel, lat: Double, lon: Double, label: String) {
+internal fun WalkHereButton(vm: GameViewModel, lat: Double, lon: Double, label: String) {
     val context = LocalContext.current
     var asking by remember(lat, lon) { mutableStateOf(false) }
     if (!asking) {
