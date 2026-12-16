@@ -186,15 +186,20 @@ abstract class ScreenshotBase(private val device: String) {
         rule.onNodeWithTag("today_list").performScrollToIndex(0)
         // Due within the hour: the to-do in 20 minutes and the dentist in an hour.
         rule.onNodeWithText("2 quests due within the hour").assertExists()
-        // Under the list: Add, Calendar and Sync, and today's quest reward allowance.
+        // Under the list: Add, and today's quest reward allowance.
         rule.onNodeWithTag("today_list").performScrollToKey("actions")
-        rule.onNodeWithText("Sync calendar").assertExists()
         rule.onNodeWithText("Full rewards: 8 of 8 left today", substring = true).assertExists()
-        // Tap today on the calendar: just today's quests. Tap it again: everything.
+        // The calendar, the weekend shrine and goals are on Week: its own tab on a phone, beside the list unfolded.
+        if (app.resources.configuration.screenWidthDp < 600) {
+            rule.onNodeWithTag("seg_Week").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            settle(400)
+            capture("02d_quests_week", 300)
+        }
+        rule.onNodeWithTag("week_page").assertExists()
+        rule.onNodeWithText("Sync calendar").assertExists()
+        // Tap today on the calendar: just today's quests (on a phone, back on Today). Tap it again: everything.
         // Today's calendar cell, by its tag (its number alone can match other text late in the day).
         val today = androidx.compose.ui.test.hasTestTag("calendar-day-${java.time.LocalDate.now()}")
-        // On a phone the calendar is below the list: scroll to it first. Then click through semantics.
-        if (app.resources.configuration.screenWidthDp < 600) rule.onNodeWithTag("today_list").performScrollToKey("more")
         rule.onAllNodes(today)[0].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         capture("02c_quests_day", 1_000)
         rule.onNodeWithText("Show all").assertExists()
@@ -1919,9 +1924,11 @@ abstract class ScreenshotBase(private val device: String) {
     @Test fun focusFolds() {
         val v = vm()
         shot("67_focus_open", advanceMs = 300) { AppRoot(v, Tab.QUESTS) }
-        // The card is below the quest list on a phone: bring its list item into view, then click
-        // through semantics (on the cover screen that item is taller than the screen).
-        if (app.resources.configuration.screenWidthDp < 600) rule.onNodeWithTag("today_list").performScrollToKey("more")
+        // The card is on Journey (a tab on a phone, the switch beside the quests unfolded).
+        rule.onAllNodesWithTag("seg_Journey")[0].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(400)
+        capture("67c_journey", 300)
+        rule.onNodeWithTag("journey_page").assertExists()
         rule.onNodeWithTag("focus-header").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         capture("67b_focus_folded", 600)
         org.junit.Assert.assertFalse(v.state.settings.focusOpen)

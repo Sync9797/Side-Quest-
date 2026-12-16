@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,8 +40,10 @@ import com.monsterquest.core.Reminders
  * One that has rung today shows Done and Skip; the rest have an on/off switch.
  */
 @Composable
-fun RemindersSection(vm: GameViewModel, now: Long) {
+fun RemindersSection(vm: GameViewModel, now: Long, foldable: Boolean = false) {
     val reminders = vm.state.reminders
+    // On Today they fold to one line: only the ones waiting to be done stay open.
+    var showAll by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(!foldable) }
     var editing by remember { mutableStateOf<Reminder?>(null) }
     var adding by remember { mutableStateOf(false) }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -61,7 +64,24 @@ fun RemindersSection(vm: GameViewModel, now: Long) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        reminders.sortedBy { it.hour * 60 + it.minute }.forEach { r ->
+        val sorted = reminders.sortedBy { it.hour * 60 + it.minute }
+        val shown = if (showAll) sorted else sorted.filter { Reminders.isOpen(it, now) }
+        if (foldable && (sorted.size > shown.size || (showAll && sorted.isNotEmpty()))) {
+            val hidden = sorted - shown.toSet()
+            Text(
+                if (showAll) "Fold away ▴" else hidden.joinToString { it.title } + "  ▸",
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClickLabel = if (showAll) "Fold reminders" else "Show all reminders") { showAll = !showAll }
+                    .padding(vertical = 8.dp)
+                    .testTag("reminders_fold"),
+            )
+        }
+        shown.forEach { r ->
             val open = Reminders.isOpen(r, now)
             val streak = Reminders.streak(r, now)
             GameCard(Modifier.padding(vertical = 4.dp).clickable { editing = r }, border = if (open) HpYellow else null) {

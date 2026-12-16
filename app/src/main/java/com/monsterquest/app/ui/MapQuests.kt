@@ -454,12 +454,17 @@ private fun NearbyTab(nearby: @Composable () -> Unit, counts: (@Composable (Modi
 private fun FullToday(vm: GameViewModel, sheet: TodaySheetState, nearby: (@Composable () -> Unit)?, counts: (@Composable (Modifier) -> Unit)?) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val pull = remember(sheet) { PullToLower(sheet) }
+    // On a phone: Today, Week and Journey (then Nearby over the map). Unfolded and on tablets
+    // Week and Journey have their own switch beside the quests.
+    val pages = if (useTwoPane()) listOf(TodayPage.TODAY) else TodayPage.values().toList()
+    val labels = pages.map { it.label } + if (nearby != null) listOf("Nearby") else emptyList()
+    val nearbyTab = if (nearby != null) pages.size else -1
     Column(Modifier.fillMaxSize().testTag("sheet_full")) {
         Column(Modifier.fillMaxWidth().sheetDrag(sheet).padding(horizontal = 16.dp).padding(top = 2.dp, bottom = 4.dp)) {
             SheetHandle(sheet, Modifier.align(Alignment.CenterHorizontally))
             Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (nearby != null) {
-                    SegmentedTabs(listOf("Today", "Nearby"), tab, { tab = it }, Modifier.weight(1f))
+                if (labels.size > 1) {
+                    SegmentedTabs(labels, tab.coerceIn(0, labels.size - 1), { tab = it }, Modifier.weight(1f))
                 } else {
                     Spacer(Modifier.weight(1f))
                 }
@@ -478,10 +483,10 @@ private fun FullToday(vm: GameViewModel, sheet: TodaySheetState, nearby: (@Compo
             }
         }
         Box(Modifier.weight(1f).nestedScroll(pull)) {
-            if (tab == 1 && nearby != null) {
+            if (tab == nearbyTab && nearby != null) {
                 Box(Modifier.padding(horizontal = 16.dp)) { NearbyTab(nearby, counts) }
             } else {
-                QuestsScreen(vm)
+                QuestsScreen(vm, pages.getOrElse(tab) { TodayPage.TODAY }) { p -> tab = pages.indexOf(p).coerceAtLeast(0) }
             }
         }
     }

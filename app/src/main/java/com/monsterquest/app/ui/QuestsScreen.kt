@@ -82,8 +82,16 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
+/** The full Today page's three parts: today's quests, the week's plans, and the game around them. */
+enum class TodayPage(val label: String) { TODAY("Today"), WEEK("Week"), JOURNEY("Journey") }
+
+/**
+ * The full Today page. On a phone it shows one [page] at a time (the sheet's
+ * tabs switch them with [onPage]); unfolded and on tablets the quests sit on
+ * the left, with Week and Journey on a switch of their own on the right.
+ */
 @Composable
-fun QuestsScreen(vm: GameViewModel) {
+fun QuestsScreen(vm: GameViewModel, page: TodayPage = TodayPage.TODAY, onPage: (TodayPage) -> Unit = {}) {
     val context = LocalContext.current
     val state = vm.state
     var addTask by remember { mutableStateOf(false) }
@@ -121,6 +129,9 @@ fun QuestsScreen(vm: GameViewModel) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val twoPane = useTwoPane()
+    // The right-hand pane's own switch, unfolded and on tablets.
+    var side by rememberSaveable { mutableStateOf(TodayPage.WEEK) }
+    val openPage: (TodayPage) -> Unit = { if (twoPane) side = it else onPage(it) }
 
     val ordered = remember(tasks, now) { Planner.pressing(tasks, now) }
     val missedEvents = remember(tasks, now) { pending.count { it.source == TaskSource.CALENDAR && Planner.isOverdue(it, now) } }
@@ -131,7 +142,9 @@ fun QuestsScreen(vm: GameViewModel) {
             Text(dateLine(now), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             TodayHeader(vm, now)
             HealthStrip(vm, now, onOpen = { vm.healthPage = true })
-            if (com.monsterquest.core.Tutorial.active(vm.state)) FirstStepsCard(vm)
+            TrailBar(vm, now, compact = true)
+            // First steps live on Journey: here just a line to get there.
+            if (com.monsterquest.core.Tutorial.active(vm.state)) FirstStepsLine(vm) { openPage(TodayPage.JOURNEY) }
             // Anything due within the hour is the first thing you see.
             if (dueSoon.isNotEmpty()) DueSoonBanner(dueSoon, now)
         }
@@ -149,6 +162,50 @@ fun QuestsScreen(vm: GameViewModel) {
                     contentColor = MaterialTheme.colorScheme.surface,
                 ),
             ) { Text("+ Add a quest", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+            // Today's quest rewards: full ones left, then half ones.
+            val limits = com.monsterquest.core.QuestRewards.status(state, now)
+            Text(
+                when {
+                    limits.fullLeft > 0 -> "Full rewards: ${limits.fullLeft} of ${com.monsterquest.core.QuestRewards.FULL_PER_DAY} left today" +
+                        " • Hard: ${limits.hardLeft} left"
+                    limits.halfLeft > 0 -> "Half rewards: ${limits.halfLeft} left today"
+                    else -> "Today's quest rewards are used up. Quests still count for your streak."
+                },
+                fontSize = 12.sp,
+                color = if (limits.fullLeft > 0) MaterialTheme.colorScheme.onSurfaceVariant else HpYellow,
+            )
+        }
+    }
+
+    // Week: planning. The calendar, the weekend shrine's progress and goals.
+    val week: @Composable () -> Unit = {
+        Column(Modifier.testTag("week_page")) {
+            if (!hasCalendar) {
+                GameCard(border = MpBlue) {
+                    IconText(GameIcon.CALENDAR, "Sync your calendar", tint = MpBlue, bold = true)
+                    Text(
+                        "Events from your phone's calendar become quests automatically.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    SmallButton("Connect calendar", { calendarLauncher.launch(Manifest.permission.READ_CALENDAR) }, Modifier.fillMaxWidth())
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+            DashboardCard(vm, selectedDay = selectedDay) { day ->
+                selectedDay = if (selectedDay == day) null else day
+                // On a phone the day's quests are on Today: go there and bring them into view.
+                if (!twoPane && selectedDay != null) {
+                    onPage(TodayPage.TODAY)
+                    scope.launch { listState.scrollToItem(1) }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            WeeklyCard(vm)
+            Spacer(Modifier.height(10.dp))
+            GoalsCard(vm)
+            Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SmallButton(
                     "Calendar",
@@ -167,49 +224,17 @@ fun QuestsScreen(vm: GameViewModel) {
                     outlined = true,
                 )
             }
-            // Today's quest rewards: full ones left, then half ones.
-            val limits = com.monsterquest.core.QuestRewards.status(state, now)
-            Text(
-                when {
-                    limits.fullLeft > 0 -> "Full rewards: ${limits.fullLeft} of ${com.monsterquest.core.QuestRewards.FULL_PER_DAY} left today" +
-                        " • Hard: ${limits.hardLeft} left"
-                    limits.halfLeft > 0 -> "Half rewards: ${limits.halfLeft} left today"
-                    else -> "Today's quest rewards are used up. Quests still count for your streak."
-                },
-                fontSize = 12.sp,
-                color = if (limits.fullLeft > 0) MaterialTheme.colorScheme.onSurfaceVariant else HpYellow,
-            )
+            Spacer(Modifier.height(24.dp))
         }
     }
 
-    // Goals, the week, the calendar and the rest: below the list on a phone, beside it unfolded.
-    val more: @Composable () -> Unit = {
-        Column {
-            if (!hasCalendar) {
-                GameCard(border = MpBlue) {
-                    IconText(GameIcon.CALENDAR, "Sync your calendar", tint = MpBlue, bold = true)
-                    Text(
-                        "Events from your phone's calendar become quests automatically.",
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    SmallButton("Connect calendar", { calendarLauncher.launch(Manifest.permission.READ_CALENDAR) }, Modifier.fillMaxWidth())
-                }
-                Spacer(Modifier.height(10.dp))
-            }
-            GoalsCard(vm)
+    // Journey: the game around your day. The week's mystery monster, phone-free, first steps and mysteries.
+    val journey: @Composable () -> Unit = {
+        Column(Modifier.testTag("journey_page")) {
             MysteryCard(vm)
             Spacer(Modifier.height(10.dp))
-            WeeklyCard(vm)
-            Spacer(Modifier.height(10.dp))
-            DashboardCard(vm, selectedDay = selectedDay) { day ->
-                selectedDay = if (selectedDay == day) null else day
-                // On a phone the list is above the calendar: bring the day's quests into view.
-                if (!twoPane && selectedDay != null) scope.launch { listState.animateScrollToItem(1) }
-            }
-            Spacer(Modifier.height(10.dp))
             FocusCard(vm)
+            if (com.monsterquest.core.Tutorial.active(vm.state)) FirstStepsCard(vm)
             Spacer(Modifier.height(10.dp))
             MysteriesFold(vm)
             Spacer(Modifier.height(24.dp))
@@ -247,7 +272,7 @@ fun QuestsScreen(vm: GameViewModel) {
             }
         }
         // Daily reminders (gentle alarms) first: they ring at set times.
-        item(key = "reminders") { RemindersSection(vm, now) }
+        item(key = "reminders") { RemindersSection(vm, now, foldable = true) }
         // Then every quest, most pressing first: the top three, then the rest of today, then what's coming up.
         val forToday = ordered.filter { Planner.urgency(it, now) < 5 }
         val later = ordered.filter { Planner.urgency(it, now) >= 5 }
@@ -278,15 +303,18 @@ fun QuestsScreen(vm: GameViewModel) {
         item(key = "actions") { actions() }
     }
 
-    // Phones: one scrolling column, the list first. Unfolded and tablets: the list
-    // on the left, goals and the calendar on the right (split at the hinge on a book-style fold).
+    // Phones: one page at a time. Unfolded and tablets: the quests on the left, Week or Journey
+    // on the right (split at the hinge on a book-style fold).
     AdaptivePanes(
         firstWeight = 0.54f,
         compact = {
-            LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp).testTag("today_list")) {
-                item(key = "top") { top() }
-                taskList()
-                item(key = "more") { more() }
+            when (page) {
+                TodayPage.TODAY -> LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp).testTag("today_list")) {
+                    item(key = "top") { top() }
+                    taskList()
+                }
+                TodayPage.WEEK -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp)) { week() }
+                TodayPage.JOURNEY -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp)) { journey() }
             }
         },
         first = {
@@ -296,8 +324,12 @@ fun QuestsScreen(vm: GameViewModel) {
             }
         },
         second = {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 16.dp, top = 8.dp)) {
-                more()
+            Column(Modifier.fillMaxSize().padding(start = 8.dp, end = 16.dp, top = 8.dp)) {
+                val sides = listOf(TodayPage.WEEK, TodayPage.JOURNEY)
+                SegmentedTabs(sides.map { it.label }, sides.indexOf(side).coerceAtLeast(0), { side = sides[it] }, Modifier.padding(bottom = 10.dp))
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    if (side == TodayPage.JOURNEY) journey() else week()
+                }
             }
         },
     )
@@ -718,4 +750,22 @@ private fun dateLine(nowMs: Long): String = SimpleDateFormat("EEEE, MMM d", Loca
 @Composable
 internal fun ListLabel(text: String, modifier: Modifier = Modifier) {
     Text(text, fontSize = 11.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier.padding(vertical = 4.dp))
+}
+
+/** First steps on Today: one line with how far along you are, which opens the checklist on Journey. */
+@Composable
+private fun FirstStepsLine(vm: GameViewModel, onOpen: () -> Unit) {
+    val s = vm.state
+    val steps = com.monsterquest.core.Tutorial.steps
+    val ready = steps.count { it.done(s) && it.id !in s.tutorialClaimed }
+    val next = steps.firstOrNull { !it.done(s) }
+    GameCard(Modifier.clickable(onClickLabel = "Open first steps", onClick = onOpen).testTag("first_steps_line"), border = Gold) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                IconText(GameIcon.STAR, "First steps  ${s.tutorialClaimed.size}/${steps.size}", tint = Gold, textColor = Gold, bold = true, fontSize = 14.sp)
+            }
+            Text(if (ready > 0) "$ready to claim ▸" else "▸", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Gold)
+        }
+        next?.let { Text("Next: ${it.title}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
 }
