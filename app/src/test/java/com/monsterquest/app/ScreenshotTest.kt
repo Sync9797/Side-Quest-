@@ -473,9 +473,9 @@ abstract class ScreenshotBase(private val device: String) {
             val map = rule.onAllNodesWithTag("game_map", useUnmergedTree = true)[0]
             fun pinch(out: Boolean) {
                 map.performTouchInput {
-                    // Above the quest sheet.
-                    val c = androidx.compose.ui.geometry.Offset(width / 2f, height * 0.22f)
-                    val far = 300f; val near = 60f
+                    // Above the quest sheet, and left of the side panel on wide screens.
+                    val c = androidx.compose.ui.geometry.Offset(width * 0.3f, height * 0.22f)
+                    val far = minOf(300f, width * 0.25f); val near = far / 5f
                     val (a, b) = if (out) far to near else near to far
                     pinch(
                         androidx.compose.ui.geometry.Offset(c.x - a, c.y), androidx.compose.ui.geometry.Offset(c.x - b, c.y),
