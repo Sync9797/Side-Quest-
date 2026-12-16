@@ -418,7 +418,7 @@ fun MapScreen(
                 // The 3-mile view: say where you are and how to get back.
                 androidx.compose.animation.AnimatedVisibility(
                     gameMap.overview,
-                    Modifier.align(Alignment.TopCenter).padding(end = coverRight).padding(top = 12.dp),
+                    Modifier.align(Alignment.TopCenter).padding(end = coverRight).padding(top = 60.dp),
                     enter = androidx.compose.animation.fadeIn(),
                     exit = androidx.compose.animation.fadeOut(),
                 ) {
@@ -428,11 +428,23 @@ fun MapScreen(
                         modifier = Modifier.background(Color(0xE614161B), RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 7.dp).testTag("map_overview"),
                     )
                 }
-                // The compass (with any food below it) and the weather, at the top right of the visible map.
+                // The compass on the right and the weather (with any food below it) on the left, level with
+                // each other at the top of the visible map. While a route card takes the top left, the
+                // weather tucks in under the compass instead.
+                val routing = vm.walkRoute != null
                 Column(Modifier.align(Alignment.TopEnd).padding(end = coverRight).padding(10.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     MapCompass(gameMap, followHeading, onCompass)
-                    weatherBadge(Modifier)
-                    foodBadge(Modifier)
+                    if (routing) {
+                        weatherBadge(Modifier)
+                        foodBadge(Modifier)
+                    }
+                }
+                if (!routing) {
+                    // 4dp lower: the pill is shorter than the compass, so their middles line up.
+                    Column(Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 14.dp, end = 64.dp + coverRight), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        weatherBadge(Modifier)
+                        foodBadge(Modifier)
+                    }
                 }
                 focus?.let { f -> FocusCard(vm, f, Modifier.align(Alignment.BottomCenter).padding(bottom = coverBottom, end = coverRight)) { focus = null } }
                 vm.walkRoute?.let { r -> RouteCard(vm, r, Modifier.align(Alignment.TopStart).padding(end = 64.dp + coverRight)) }
