@@ -65,6 +65,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -704,48 +705,73 @@ private fun LeadRow(title: String, subtitle: String, onClick: () -> Unit, art: @
 }
 
 /**
- * A menu icon that answers a tap: Today tips and settles, Health beats
- * twice, Party hops, and Bag gives a shake. Quick, then still.
+ * A menu icon that answers a tap: the Today scroll unrolls, the Health heart
+ * beats twice, the Party paw presses its print down, and the Bag shakes.
+ * Quick, then still.
  */
 @Composable
 private fun NavIcon(t: Tab, taps: Int) {
-    val scale = remember { androidx.compose.animation.core.Animatable(1f) }
+    val scaleX = remember { androidx.compose.animation.core.Animatable(1f) }
+    val scaleY = remember { androidx.compose.animation.core.Animatable(1f) }
     val tilt = remember { androidx.compose.animation.core.Animatable(0f) }
     val lift = remember { androidx.compose.animation.core.Animatable(0f) }
+    val shift = remember { androidx.compose.animation.core.Animatable(0f) }
+    val fade = remember { androidx.compose.animation.core.Animatable(1f) }
     LaunchedEffect(taps) {
         if (taps == 0) return@LaunchedEffect
-        val bouncy = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.32f, stiffness = 520f)
+        val tw = { ms: Int -> androidx.compose.animation.core.tween<Float>(ms, easing = androidx.compose.animation.core.FastOutSlowInEasing) }
         when (t) {
-            Tab.HEALTH -> {
-                // A heartbeat: two quick pulses.
-                val beat = androidx.compose.animation.core.tween<Float>(110)
-                scale.animateTo(1.25f, beat); scale.animateTo(0.95f, beat)
-                scale.animateTo(1.15f, beat); scale.animateTo(1f, androidx.compose.animation.core.tween(160))
+            Tab.QUESTS -> {
+                // The scroll unrolls from its top rod, a touch narrow, then opens out.
+                scaleY.snapTo(0.12f); scaleX.snapTo(0.85f)
+                launch { scaleX.animateTo(1f, tw(320)) }
+                scaleY.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 300f))
             }
-            Tab.MONSTERS -> launch {
-                // A hop, squashing a little as it lands.
-                lift.animateTo(-7f, androidx.compose.animation.core.tween(120))
-                launch { scale.snapTo(1.1f); scale.animateTo(1f, bouncy) }
-                lift.animateTo(0f, bouncy)
+            Tab.HEALTH -> {
+                // A heartbeat: lub-dub, a pause's breath, lub-dub.
+                suspend fun pulse(to: Float, ms: Int) = coroutineScope {
+                    launch { scaleX.animateTo(to, tw(ms)) }
+                    scaleY.animateTo(to, tw(ms))
+                }
+                pulse(1.28f, 100); pulse(1f, 110)
+                pulse(1.18f, 90); pulse(1f, 180)
+            }
+            Tab.MONSTERS -> {
+                // The paw comes down from above and presses its print in, then lifts off the squash.
+                lift.snapTo(-9f); fade.snapTo(0.25f); scaleX.snapTo(1.45f); scaleY.snapTo(1.45f)
+                coroutineScope {
+                    launch { lift.animateTo(0f, tw(150)) }
+                    launch { fade.animateTo(1f, tw(150)) }
+                    launch { scaleX.animateTo(1.08f, tw(150)) }
+                    scaleY.animateTo(0.82f, tw(150))
+                }
+                val settle = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.4f, stiffness = 600f)
+                launch { scaleX.animateTo(1f, settle) }
+                scaleY.animateTo(1f, settle)
             }
             Tab.BAG -> {
-                tilt.snapTo(14f)
-                tilt.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.22f, stiffness = 700f))
+                // A shake side to side, rocking as it goes.
+                val shake = androidx.compose.animation.core.keyframes<Float> {
+                    durationMillis = 420
+                    -5f at 50; 5f at 110; -4f at 170; 4f at 230; -2f at 290; 1f at 350; 0f at 420
+                }
+                launch { tilt.animateTo(0f, androidx.compose.animation.core.keyframes { durationMillis = 420; -9f at 50; 9f at 110; -7f at 170; 6f at 230; -3f at 290; 0f at 420 }) }
+                shift.animateTo(0f, shake)
             }
-            else -> {
-                launch { scale.snapTo(0.8f); scale.animateTo(1f, bouncy) }
-                tilt.snapTo(-10f)
-                tilt.animateTo(0f, bouncy)
-            }
+            else -> {}
         }
     }
     val density = androidx.compose.ui.platform.LocalDensity.current
     GIcon(
         t.icon,
         Modifier.size(24.dp).graphicsLayer {
-            scaleX = scale.value; scaleY = scale.value
+            this.scaleX = scaleX.value; this.scaleY = scaleY.value
             rotationZ = tilt.value
             translationY = with(density) { lift.value.dp.toPx() }
+            translationX = with(density) { shift.value.dp.toPx() }
+            alpha = fade.value
+            // The scroll unrolls from its top; everything else moves about its middle.
+            transformOrigin = if (t == Tab.QUESTS) androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f) else androidx.compose.ui.graphics.TransformOrigin.Center
         },
     )
 }
