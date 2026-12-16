@@ -132,7 +132,7 @@ class GameMap internal constructor(val fake: Boolean) {
     }
 
     /**
-     * The 3-mile view: flat, straight down, with places as pins. Reached only by
+     * The 2-mile view: flat, straight down, with places as pins. Reached only by
      * a second pinch out after resting at the farthest normal zoom.
      */
     var overview by mutableStateOf(false)
@@ -155,7 +155,7 @@ class GameMap internal constructor(val fake: Boolean) {
 
     private fun fakeFloor() = MIN_ZOOM
 
-    /** Pulls back to the 3-mile view, flattening the map on the way. */
+    /** Pulls back to the 2-mile view, flattening the map on the way. */
     fun enterOverview() {
         if (overview) return
         overview = true
@@ -197,7 +197,7 @@ class GameMap internal constructor(val fake: Boolean) {
         }
     }
 
-    /** Back from the 3-mile view to the usual farthest zoom. */
+    /** Back from the 2-mile view to the usual farthest zoom. */
     fun exitOverview() {
         if (!overview) return
         overview = false
@@ -212,7 +212,7 @@ class GameMap internal constructor(val fake: Boolean) {
         glideZoom(m, z, 700L) { if (!overview) { floorFor = 0; m.setMinZoomPreference(z) } }
     }
 
-    /** Shows or hides the style's 3D buildings (hidden in the flat 3-mile view). */
+    /** Shows or hides the style's 3D buildings (hidden in the flat 2-mile view). */
     private fun buildings(m: MapLibreMap, show: Boolean) {
         val style = m.style ?: return
         for (layer in style.layers) {
@@ -453,8 +453,8 @@ class GameMap internal constructor(val fake: Boolean) {
         const val MAP_REACH_M = 1_609.0
         /** How far out you can normally zoom: the nearest screen edge about 240 m (a couple of blocks) from you. */
         const val ZOOM_REACH_M = 240.0
-        /** The 3-mile view: the nearest screen edge about 3 miles from you. */
-        const val OVERVIEW_REACH_M = 4_828.0
+        /** The 2-mile view: the nearest screen edge about 2 miles from you. */
+        const val OVERVIEW_REACH_M = 3_219.0
         const val SOURCE_ID = "openmaptiles"
         private const val SOURCE_ZOOM = 14
         private const val STREET_STEP_M = 70.0
@@ -611,7 +611,7 @@ fun GameMapView(gm: GameMap, modifier: Modifier = Modifier, onUserTurn: () -> Un
                     // 0 tap, 1 double-tap pending, 2 slide-zoom, 3 turn, 4 pinch
                     var mode = if (second) 1 else 0
                     val startZoom = gm.zoom
-                    // The 3-mile view opens only from a fresh pinch out that starts already resting at the
+                    // The 2-mile view opens only from a fresh pinch out that starts already resting at the
                     // farthest zoom (never by zooming all the way out in one go), and a pinch in closes it.
                     val fromFloor = gm.atFloor()
                     var pinchScale = 1f
@@ -749,7 +749,7 @@ class MapSprite(
 enum class MarkerGlyph { TOWER, PAW, SWORDS, BAG, PLUS, GATE, TENT }
 
 /**
- * A place zoomed out (and in the 3-mile view): a rounded box pin in its
+ * A place zoomed out (and in the 2-mile view): a rounded box pin in its
  * kind's [color] with a white [glyph], its point on the spot. [big] for boss
  * shrines and villains.
  */
@@ -832,9 +832,9 @@ private fun Modifier.trot(): Modifier = composed {
  */
 @Composable
 fun MapSprites(gm: GameMap, sprites: List<MapSprite>) {
-    // Zoomed out (and in the 3-mile view): places turn into pins. Only flips when the zoom crosses the line, not on every camera move.
+    // Zoomed out (and in the 2-mile view): places turn into pins. Only flips when the zoom crosses the line, not on every camera move.
     val far by remember(gm) { androidx.compose.runtime.derivedStateOf { gm.tick; gm.overview || gm.zoom < GameMap.FAR_ZOOM } }
-    // The 3-mile view: smaller pins, no facility pins, and none drawn over another (bosses and villains first).
+    // The 2-mile view: smaller pins, no facility pins, and none drawn over another (bosses and villains first).
     val over = gm.overview
     Layout(
         content = {
