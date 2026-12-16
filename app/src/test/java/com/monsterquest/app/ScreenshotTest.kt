@@ -1243,7 +1243,7 @@ abstract class ScreenshotBase(private val device: String) {
         rule.onNodeWithText("3 workouts · 2h 2m").assertExists()
         rule.onNodeWithTag("workout_ride").assertExists()
         rule.onNodeWithTag("workout_old").assertDoesNotExist()
-        rule.onNodeWithText("WHOOP", substring = true).assertExists()
+        check(rule.onAllNodesWithText("WHOOP", substring = true).fetchSemanticsNodes().size == 2) { "two from WHOOP" }
     }
 
     /** No workouts this week yet: the last one instead. */
