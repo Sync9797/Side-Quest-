@@ -176,14 +176,16 @@ object HealthSteps {
     }
 
     /** Sums a record type over [a, b] from one app only, counting the part of each record that falls inside. */
-    private suspend fun <T : androidx.health.connect.client.records.IntervalRecord> sumFrom(
-        client: HealthConnectClient, type: kotlin.reflect.KClass<T>, a: Instant, b: Instant, pkg: String, value: (T) -> Double,
+    private suspend fun <T : androidx.health.connect.client.records.Record> sumFrom(
+        client: HealthConnectClient, type: kotlin.reflect.KClass<T>, a: Instant, b: Instant, pkg: String,
+        times: (T) -> Pair<Instant, Instant>, value: (T) -> Double,
     ): Double? = runCatching {
         val recs = client.readRecords(ReadRecordsRequest(type, TimeRangeFilter.between(a, b), dataOriginFilter = setOf(DataOrigin(pkg)))).records
         if (recs.isEmpty()) return@runCatching null
         recs.sumOf { r ->
-            val span = (r.endTime.toEpochMilli() - r.startTime.toEpochMilli()).coerceAtLeast(1)
-            val inside = (minOf(b.toEpochMilli(), r.endTime.toEpochMilli()) - maxOf(a.toEpochMilli(), r.startTime.toEpochMilli())).coerceAtLeast(0)
+            val (rs, re) = times(r)
+            val span = (re.toEpochMilli() - rs.toEpochMilli()).coerceAtLeast(1)
+            val inside = (minOf(b.toEpochMilli(), re.toEpochMilli()) - maxOf(a.toEpochMilli(), rs.toEpochMilli())).coerceAtLeast(0)
             value(r) * inside / span
         }
     }.getOrNull()
@@ -249,9 +251,9 @@ object HealthSteps {
                 }
             }
             val pkg = w.metadata.dataOrigin.packageName
-            val kcal = sumFrom(client, androidx.health.connect.client.records.TotalCaloriesBurnedRecord::class, w.startTime, w.endTime, pkg) { it.energy.inKilocalories }
-                ?: sumFrom(client, androidx.health.connect.client.records.ActiveCaloriesBurnedRecord::class, w.startTime, w.endTime, pkg) { it.energy.inKilocalories }
-            val meters = sumFrom(client, androidx.health.connect.client.records.DistanceRecord::class, w.startTime, w.endTime, pkg) { it.distance.inMeters }
+            val kcal = sumFrom(client, androidx.health.connect.client.records.TotalCaloriesBurnedRecord::class, w.startTime, w.endTime, pkg, { it.startTime to it.endTime }) { it.energy.inKilocalories }
+                ?: sumFrom(client, androidx.health.connect.client.records.ActiveCaloriesBurnedRecord::class, w.startTime, w.endTime, pkg, { it.startTime to it.endTime }) { it.energy.inKilocalories }
+            val meters = sumFrom(client, androidx.health.connect.client.records.DistanceRecord::class, w.startTime, w.endTime, pkg, { it.startTime to it.endTime }) { it.distance.inMeters }
             com.monsterquest.core.WorkoutSession(
                 id = w.metadata.id,
                 startMs = start,
