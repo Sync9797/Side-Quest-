@@ -676,7 +676,7 @@ private fun LogSleepDialog(onDismiss: () -> Unit, onSave: (Long, Long) -> Unit) 
  * Settings, so a watch or another tracker counts too.
  */
 @Composable
-fun HealthPage(vm: GameViewModel, onBack: () -> Unit) {
+fun HealthPage(vm: GameViewModel, onBack: (() -> Unit)? = null) {
     val s = vm.state
     var now by remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
@@ -697,7 +697,8 @@ fun HealthPage(vm: GameViewModel, onBack: () -> Unit) {
             .padding(horizontal = 16.dp)
             .testTag("health_page"),
     ) {
-        BackRow("Today", onBack)
+        // Its own tab now: a back row only when opened from somewhere else.
+        if (onBack != null) BackRow("Today", onBack) else Spacer(Modifier.height(12.dp))
         Text("Health", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(bottom = 10.dp))
         TrailBar(vm, now)
         Spacer(Modifier.height(10.dp))

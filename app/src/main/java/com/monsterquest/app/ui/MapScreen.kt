@@ -455,7 +455,7 @@ fun MapScreen(
 
     fun focusOn(f: MapFocus) {
         // Picked from Nearby on the full page: lower the sheet so the map shows it.
-        if (sheet.level == SheetLevel.FULL) sheet.level = SheetLevel.MIDDLE
+        if (sheet.level == SheetLevel.FULL) sheet.settleTo(SheetLevel.MIDDLE)
         focus = f
         following = false
         gameMap.animateTo(f.lat, f.lon)

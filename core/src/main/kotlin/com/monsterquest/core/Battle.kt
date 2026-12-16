@@ -560,6 +560,8 @@ data class BattleResult(
     val combosDiscovered: List<String> = emptyList(),
     /** Your monsters who stepped into the fight (their bond grows). */
     val fought: Set<String> = emptySet(),
+    /** Times the hero cast each spell (combos count for both), practice for mastery. */
+    val spellCasts: Map<String, Int> = emptyMap(),
 )
 
 /** " (strong trace)" for the battle log; nothing for a Perfect Crystal, which needs no trace. */
@@ -829,6 +831,8 @@ class Battle(
     /** Rank-5 spells' paths and mastery (see [SpellMastery]). */
     private val spellPaths = hero.spellPaths
     private val spellMastery = hero.spellMastery
+    /** Spells the hero cast this fight, and how often (practice for mastery). */
+    private val heroCasts = HashMap<String, Int>()
 
     // ---- spell combos (see [Combos]) ------------------------------------------
     private val comboHero = hero
@@ -1383,6 +1387,8 @@ class Battle(
         val ally = action.targetKey?.let { combatant(it) }?.takeIf { it.alive && !Combatant.isEnemy(it.key) }
         if (c.allyTarget && ally == null) return false
         actor.mp -= cost
+        heroCasts[sa.id] = (heroCasts[sa.id] ?: 0) + 1
+        heroCasts[sb.id] = (heroCasts[sb.id] ?: 0) + 1
         comboCooldown = Combos.COOLDOWN
         log += "${actor.name} weaves ${sa.name} and ${sb.name} together: ${c.name}!"
         // Attack combos hit with both bolts' power (a lone bolt and Mend or Aegis count once).
@@ -1588,6 +1594,7 @@ class Battle(
             is BattleAction.CastSpell -> {
                 val skill = spellsFor(actor).find { it.id == action.skillId } ?: return false
                 if (actor.mp < skill.mpCost) return false
+                if (actor.isHero) heroCasts[skill.id] = (heroCasts[skill.id] ?: 0) + 1
                 // A rank-5 spell's path (0: none yet) and its mastery.
                 val path = if (actor.isHero) spellPaths[skill.id] ?: 0 else 0
                 val m = if (actor.isHero) spellMastery[skill.id] ?: 0 else 0
@@ -2648,6 +2655,7 @@ class Battle(
             rounds = round,
             combosDiscovered = combosDiscovered.toList(),
             fought = fought.filter { it in partyUids }.toSet(),
+            spellCasts = heroCasts.toMap(),
         )
     }
 }

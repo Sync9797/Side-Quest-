@@ -39,7 +39,16 @@ class SpellMasteryTest {
         // Mastery 1 opens at level 45.
         assertEquals(s, SpellMastery.master(s, "spark_bolt").state)
         s = s.copy(hero = s.hero.copy(level = 65))
-        repeat(7) { s = SpellMastery.master(s, "spark_bolt").state }
+        // Pages and gold aren't enough: the spell needs practice in battle.
+        val noPractice = SpellMastery.master(s, "spark_bolt")
+        assertEquals(s, noPractice.state)
+        assertTrue("Cast" in noPractice.message, noPractice.message)
+        repeat(SpellMastery.MAX) { i ->
+            s = s.copy(hero = SpellMastery.addPractice(s.hero, mapOf("spark_bolt" to SpellMastery.castsFor(i + 1))))
+            s = SpellMastery.master(s, "spark_bolt").state
+            // Practice starts again after each rank.
+            assertEquals(0, SpellMastery.practice(s.hero, "spark_bolt"))
+        }
         assertEquals(SpellMastery.MAX, s.hero.spellMastery["spark_bolt"])
         // Switching keeps mastery, for gold.
         val gold = s.gold
@@ -47,6 +56,40 @@ class SpellMasteryTest {
         assertEquals(2, s.hero.spellPaths["spark_bolt"])
         assertEquals(SpellMastery.MAX, s.hero.spellMastery["spark_bolt"])
         assertEquals(gold - SpellMastery.SWITCH_COST, s.gold)
+    }
+
+    @Test
+    fun masteryCostsMorePagesAndPractice() {
+        assertEquals(listOf(15, 20, 25, 30, 35), (1..5).map { SpellMastery.pagesFor(it) })
+        assertEquals(listOf(20, 40, 60, 80, 100), (1..5).map { SpellMastery.castsFor(it) })
+        // Practice only counts for rank-5 spells still being mastered.
+        val low = hero(30, "spark_bolt", rank = 3).hero
+        assertEquals(0, SpellMastery.practice(SpellMastery.addPractice(low, mapOf("spark_bolt" to 5)), "spark_bolt"))
+        val five = hero(50, "spark_bolt", rank = 5).hero
+        assertEquals(5, SpellMastery.practice(SpellMastery.addPractice(five, mapOf("spark_bolt" to 5)), "spark_bolt"))
+        val done = five.copy(spellMastery = mapOf("spark_bolt" to SpellMastery.MAX))
+        assertEquals(0, SpellMastery.practice(SpellMastery.addPractice(done, mapOf("spark_bolt" to 5)), "spark_bolt"))
+    }
+
+    @Test
+    fun scholarsTomeWorksForRankFiveSpellsBeingMastered() {
+        var s = hero(50, "spark_bolt", rank = 5).copy(tomes = listOf(5, 5))
+        assertTrue(GameEngine.tomeChoices(s).any { it.id == "spark_bolt" })
+        val before = s.spellPages["spark_bolt"] ?: 0
+        s = GameEngine.readTome(s, 0, "spark_bolt").state
+        assertEquals(before + 5, s.spellPages["spark_bolt"])
+        // Fully mastered: no more pages needed.
+        s = s.copy(hero = s.hero.copy(spellMastery = mapOf("spark_bolt" to SpellMastery.MAX)))
+        assertTrue(GameEngine.tomeChoices(s).none { it.id == "spark_bolt" })
+    }
+
+    @Test
+    fun castingInBattleCountsAsPractice() {
+        var s = hero(50, "spark_bolt", rank = 5)
+        s = SpellMastery.choose(s, "spark_bolt", 2).state
+        val r = BattleResult(BattleOutcome.FLED, EncounterType.WILD, Monster.create(Bestiary.get("impling"), 5, Random(2)), 0, 0, emptyMap(), emptyMap(), emptyMap(), null, null, spellCasts = mapOf("spark_bolt" to 3))
+        s = GameEngine.applyBattleResult(s, r, 0L).state
+        assertEquals(3, SpellMastery.practice(s.hero, "spark_bolt"))
     }
 
     private fun heroTurn(b: Battle) {

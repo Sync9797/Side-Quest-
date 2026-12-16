@@ -72,6 +72,7 @@ import com.monsterquest.app.GameViewModel
 
 enum class Tab(val label: String, val icon: GameIcon) {
     QUESTS("Today", GameIcon.QUESTS),
+    HEALTH("Health", GameIcon.HEART),
     HERO("Hero", GameIcon.HERO),
     MONSTERS("Party", GameIcon.MONSTERS),
     MAP("Map", GameIcon.MAP),
@@ -81,9 +82,10 @@ enum class Tab(val label: String, val icon: GameIcon) {
 
 /**
  * The bottom menu, left to right. Today is the map with your quests over it,
- * Hero opens from the top of Party, and the Store sits in Bag beside your items.
+ * Health has steps, water, sleep and the trail, Hero opens from the top of
+ * Party, and the Store sits in Bag beside your items.
  */
-private val navTabs = listOf(Tab.QUESTS, Tab.MONSTERS, Tab.BAG)
+private val navTabs = listOf(Tab.QUESTS, Tab.HEALTH, Tab.MONSTERS, Tab.BAG)
 
 /** The menu button a screen belongs under. */
 private fun Tab.navParent(): Tab = when (this) {
@@ -365,7 +367,14 @@ private fun AppScreens(vm: GameViewModel, initialTab: Tab, initialSettings: Bool
     // to Today; only Back on Today leaves the app.
     BackHandler(enabled = !settingsOpen && tab.navParent() != Tab.QUESTS) { tab = if (tab == Tab.HERO) Tab.MONSTERS else Tab.QUESTS }
     BackHandler(enabled = settingsOpen) { settingsOpen = false }
-    BackHandler(enabled = vm.healthPage && !settingsOpen) { vm.healthPage = false }
+    // The health strip on Today opens the Health tab.
+    LaunchedEffect(vm.healthPage) {
+        if (vm.healthPage) {
+            tab = Tab.HEALTH
+            settingsOpen = false
+            vm.healthPage = false
+        }
+    }
     val snackbar = remember { SnackbarHostState() }
     val msg = vm.message
     LaunchedEffect(msg) {
@@ -458,9 +467,8 @@ private fun AppScreens(vm: GameViewModel, initialTab: Tab, initialSettings: Bool
                 )
                 if (settingsOpen) {
                     SettingsScreen(vm) { settingsOpen = false }
-                } else if (vm.healthPage && tab.navParent() == Tab.QUESTS) {
-                    HealthPage(vm) { vm.healthPage = false }
                 } else when (tab) {
+                    Tab.HEALTH -> HealthPage(vm)
                     Tab.QUESTS, Tab.MAP -> TodayScreen(vm, openOnMap = tab == Tab.MAP)
                     Tab.HERO -> Column(Modifier.fillMaxSize()) {
                         BackRow("Party", { tab = Tab.MONSTERS }, Modifier.padding(horizontal = 8.dp))

@@ -18,7 +18,8 @@ data class SpellPath(
  * one maxes their spells in a few weeks. At rank 5 a spell can follow one of
  * two paths (a choice of what it becomes, not just a bigger number), and
  * each path has five mastery ranks of its own, opening from level 45 to 65
- * (into the first star). Switching paths later costs gold and keeps mastery.
+ * (into the first star). Mastery takes pages, gold and practice: casting the
+ * spell in battle. Switching paths later costs gold and keeps mastery.
  */
 object SpellMastery {
     const val MAX = 5
@@ -30,9 +31,30 @@ object SpellMastery {
     /** The hero level mastery rank [m] (1..5) needs. */
     fun levelForMastery(m: Int): Int = 40 + 5 * m
 
-    /** Pages and gold for mastery rank [m]: they carry on from the spell's own rank costs. */
-    fun pagesFor(m: Int): Int = Spells.pagesToUpgrade(Spells.MAX_RANK + m - 1)
+    /** Pages for mastery rank [m]: 15, 20, 25, 30 and 35. */
+    fun pagesFor(m: Int): Int = 10 + 5 * m
     fun goldFor(m: Int): Int = Spells.goldToUpgrade(Spells.MAX_RANK + m - 1)
+
+    /**
+     * Practice for mastery rank [m]: casts in battle since the last mastery
+     * rank (20, 40, 60, 80, 100). Pages alone aren't enough past rank 5; the
+     * spell has to be used.
+     */
+    fun castsFor(m: Int): Int = 20 * m
+
+    /** Casts of [spellId] counted toward its next mastery rank. */
+    fun practice(h: Hero, spellId: String): Int = h.spellPractice[spellId] ?: 0
+
+    /** Whether casting [spellId] counts as practice: rank 5 and not yet fully mastered. */
+    fun practising(h: Hero, spellId: String): Boolean =
+        h.spellRank(spellId) >= Spells.MAX_RANK && (h.spellMastery[spellId] ?: 0) < MAX
+
+    /** Adds a battle's casts to each spell's practice. */
+    fun addPractice(h: Hero, casts: Map<String, Int>): Hero {
+        val add = casts.filter { (id, n) -> n > 0 && practising(h, id) }
+        if (add.isEmpty()) return h
+        return h.copy(spellPractice = h.spellPractice + add.mapValues { (id, n) -> practice(h, id) + n })
+    }
 
     // ---- what the paths do ----------------------------------------------------
 
@@ -154,12 +176,16 @@ object SpellMastery {
         val needPages = pagesFor(next)
         val needGold = goldFor(next)
         if (pages < needPages) return Update(state, "Need $needPages ${spell.name} pages (you have $pages).")
+        val cast = practice(h, spellId)
+        val needCasts = castsFor(next)
+        if (cast < needCasts) return Update(state, "Cast ${spell.name} in battle ${needCasts - cast} more times first ($cast/$needCasts).")
         if (state.gold < needGold) return Update(state, "Need $needGold gold.")
         val left = pages - needPages
         val s = state.copy(
             gold = state.gold - needGold,
             spellPages = if (left > 0) state.spellPages + (spellId to left) else state.spellPages - spellId,
-            hero = h.copy(spellMastery = h.spellMastery + (spellId to next)),
+            // Practice starts again for the next rank.
+            hero = h.copy(spellMastery = h.spellMastery + (spellId to next), spellPractice = h.spellPractice - spellId),
         )
         return Update(s, "${path(spellId, pathId)?.name ?: spell.name} reaches mastery $next!")
     }

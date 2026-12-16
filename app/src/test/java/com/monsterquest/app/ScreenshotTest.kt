@@ -321,7 +321,7 @@ abstract class ScreenshotBase(private val device: String) {
         rule.onNodeWithTag("party_hero").assertExists()
     }
 
-    private fun settle(ms: Long = 400) {
+    private fun settle(ms: Long = 900) {
         androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
         rule.mainClock.advanceTimeBy(ms)
         rule.waitForIdle()

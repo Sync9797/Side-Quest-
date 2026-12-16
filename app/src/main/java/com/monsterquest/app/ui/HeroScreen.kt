@@ -848,17 +848,27 @@ private fun SpellPaths(vm: GameViewModel, spell: com.monsterquest.core.Skill, pa
                         val needLevel = com.monsterquest.core.SpellMastery.levelForMastery(next)
                         val needPages = com.monsterquest.core.SpellMastery.pagesFor(next)
                         val needGold = com.monsterquest.core.SpellMastery.goldFor(next)
+                        val needCasts = com.monsterquest.core.SpellMastery.castsFor(next)
+                        val cast = com.monsterquest.core.SpellMastery.practice(h, spell.id)
                         Column(horizontalAlignment = Alignment.End) {
                             SmallButton(
                                 "Mastery $next",
                                 { vm.masterSpell(spell.id) },
-                                enabled = h.level >= needLevel && pages >= needPages && s.gold >= needGold,
+                                enabled = h.level >= needLevel && pages >= needPages && s.gold >= needGold && cast >= needCasts,
                                 outlined = true,
                             )
-                            Text(
-                                if (h.level < needLevel) "Opens at ${com.monsterquest.core.Stars.levelText(needLevel)}" else "$pages/$needPages pages • $needGold gold",
-                                fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            if (h.level < needLevel) {
+                                Text("Opens at ${com.monsterquest.core.Stars.levelText(needLevel)}", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            } else {
+                                Text("$pages/$needPages pages • $needGold gold", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                // Practice: casts in battle since the last mastery rank.
+                                Text(
+                                    "Cast in battle $cast/$needCasts",
+                                    fontSize = 10.sp,
+                                    color = if (cast >= needCasts) Gold else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.testTag("practice_${spell.id}"),
+                                )
+                            }
                         }
                     } else {
                         Text("Mastered", fontSize = 12.sp, color = Gold)

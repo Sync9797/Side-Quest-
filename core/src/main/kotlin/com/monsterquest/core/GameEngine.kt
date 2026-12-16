@@ -1223,6 +1223,8 @@ object GameEngine {
 
     fun applyBattleResult(state: GameState, r: BattleResult, nowMs: Long): Update {
         var s = state.copy(inventory = removeItems(state.inventory, r.itemsUsed))
+        // Every cast of a rank-5 spell is practice toward its next mastery rank, win or lose.
+        if (r.spellCasts.isNotEmpty()) s = s.copy(hero = SpellMastery.addPractice(s.hero, r.spellCasts))
         val msg = StringBuilder()
         val levelUps = mutableListOf<LevelUp>()
         when (r.outcome) {
@@ -2084,8 +2086,10 @@ object GameEngine {
         else -> FocusBonus(0, 0.0, 0)
     }
 
-    /** Spells a Scholar's Tome can go to: ones not yet learned or not yet maxed. */
-    fun tomeChoices(state: GameState): List<Skill> = Spells.all.filter { state.hero.spellRank(it.id) < Spells.MAX_RANK }
+    /** Spells a Scholar's Tome can go to: ones not yet learned, not yet rank 5, or still being mastered. */
+    fun tomeChoices(state: GameState): List<Skill> = Spells.all.filter {
+        state.hero.spellRank(it.id) < Spells.MAX_RANK || (state.hero.spellMastery[it.id] ?: 0) < SpellMastery.MAX
+    }
 
     /** Reads the Scholar's Tome at [index]: its pages go to [spellId]. */
     fun readTome(state: GameState, index: Int, spellId: String): Update {

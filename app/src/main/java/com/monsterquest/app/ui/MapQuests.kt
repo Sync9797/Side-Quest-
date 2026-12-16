@@ -1,7 +1,6 @@
 package com.monsterquest.app.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -55,6 +54,7 @@ import com.monsterquest.app.GameViewModel
 import com.monsterquest.core.Planner
 import com.monsterquest.core.QuestTask
 import java.time.Instant
+import kotlinx.coroutines.launch
 import java.time.ZoneId
 
 /*
@@ -146,13 +146,101 @@ private fun leftText(left: Int): String = when (left) {
 /** Where the Today sheet rests: a progress strip, the top quests over the map, or the whole Today page. */
 enum class SheetLevel { COLLAPSED, MIDDLE, FULL }
 
-/** The Today sheet's level, and how much of the map it covers (so the map can centre on the rest). */
+/**
+ * The Today sheet's level, and how much of the map it covers (so the map can
+ * centre on the rest). While you drag it follows your finger ([heightPx]);
+ * when you let go it springs to the nearest level, or the one you flung toward.
+ */
 class TodaySheetState(initial: SheetLevel) {
     var level by mutableStateOf(initial)
     var coverRightPx by mutableIntStateOf(0)
     var coverBottomPx by mutableIntStateOf(0)
-    fun up() { level = if (level == SheetLevel.COLLAPSED) SheetLevel.MIDDLE else SheetLevel.FULL }
-    fun down() { level = if (level == SheetLevel.FULL) SheetLevel.MIDDLE else SheetLevel.COLLAPSED }
+    /** The sheet's height while it's dragged or settling; null at rest. */
+    var heightPx by mutableStateOf<Float?>(null)
+    /** The level the current drag or move started from. */
+    var origin by mutableStateOf(initial)
+    var dragging = false
+        private set
+    /** Heights of each level, measured as the sheet rests there (pixels). */
+    internal var collapsedPx = 0f
+    internal var middlePx = 0f
+    internal var maxPx = 0f
+    internal var restingPx = 0f
+    /** The floating panel (unfolded and tablets): full is a jump, not a drag. */
+    internal var wide = false
+    internal var scope: kotlinx.coroutines.CoroutineScope? = null
+    private var anim: kotlinx.coroutines.Job? = null
+
+    internal fun heightFor(l: SheetLevel): Float = when (l) {
+        SheetLevel.COLLAPSED -> collapsedPx.takeIf { it > 0f } ?: (maxPx * 0.12f)
+        SheetLevel.MIDDLE -> if (wide) maxPx else middlePx.takeIf { it > 0f } ?: (maxPx * 0.5f)
+        SheetLevel.FULL -> maxPx
+    }
+
+    /** What to draw at height [h]: the level it's closest to growing into. */
+    internal fun levelAt(h: Float): SheetLevel {
+        val c = heightFor(SheetLevel.COLLAPSED)
+        val m = heightFor(SheetLevel.MIDDLE)
+        return when {
+            !wide && h > m + (maxPx - m) * 0.25f -> SheetLevel.FULL
+            h > c + (m - c) * 0.35f -> SheetLevel.MIDDLE
+            else -> SheetLevel.COLLAPSED
+        }
+    }
+
+    /** What the sheet shows right now (a drag down from the full page keeps the page until it settles). */
+    val shown: SheetLevel
+        get() {
+            val h = heightPx ?: return level
+            return if (origin == SheetLevel.FULL) SheetLevel.FULL else levelAt(h)
+        }
+
+    fun startDrag() {
+        anim?.cancel()
+        if (heightPx == null) {
+            origin = level
+            heightPx = restingPx.takeIf { it > 0f } ?: heightFor(level)
+        }
+        dragging = true
+    }
+
+    /** The finger moved [dy] pixels (down is positive). */
+    fun dragBy(dy: Float) {
+        val h = heightPx ?: return
+        heightPx = (h - dy).coerceIn(minOf(heightFor(SheetLevel.COLLAPSED), maxPx), maxPx)
+    }
+
+    /** Let go with [velocityY] (pixels a second, down is positive): spring to where it was heading. */
+    fun release(velocityY: Float) {
+        dragging = false
+        val h = heightPx ?: return
+        val projected = h - velocityY * 0.18f
+        val options = if (wide) listOf(SheetLevel.COLLAPSED, SheetLevel.MIDDLE) else SheetLevel.values().toList()
+        settleTo(options.minBy { kotlin.math.abs(heightFor(it) - projected) })
+    }
+
+    /** Moves smoothly to [target]. */
+    fun settleTo(target: SheetLevel) {
+        anim?.cancel()
+        dragging = false
+        val sc = scope
+        // The floating panel jumps to and from the full page; without a measured sheet there's nothing to animate.
+        if (sc == null || maxPx <= 0f || (wide && (target == SheetLevel.FULL || level == SheetLevel.FULL))) {
+            level = target; heightPx = null; return
+        }
+        val from = heightPx ?: (restingPx.takeIf { it > 0f } ?: heightFor(level))
+        if (heightPx == null) origin = level
+        heightPx = from
+        anim = sc.launch {
+            val a = androidx.compose.animation.core.Animatable(from)
+            a.animateTo(heightFor(target), androidx.compose.animation.core.spring(dampingRatio = 0.86f, stiffness = 520f)) { heightPx = value }
+            level = target
+            heightPx = null
+        }
+    }
+
+    fun up() = settleTo(if (level == SheetLevel.COLLAPSED) SheetLevel.MIDDLE else SheetLevel.FULL)
+    fun down() = settleTo(if (level == SheetLevel.FULL) SheetLevel.MIDDLE else SheetLevel.COLLAPSED)
 }
 
 /**
@@ -179,7 +267,7 @@ fun TodayScreen(vm: GameViewModel, openOnMap: Boolean = false) {
     // Back lowers the sheet a level before leaving the app.
     BackHandler(enabled = sheet.level != SheetLevel.COLLAPSED) { sheet.down() }
     var mapStarted by rememberSaveable { mutableStateOf(sheet.level != SheetLevel.FULL) }
-    LaunchedEffect(sheet.level) { if (sheet.level != SheetLevel.FULL) mapStarted = true }
+    LaunchedEffect(sheet.level, sheet.heightPx != null) { if (sheet.level != SheetLevel.FULL || sheet.heightPx != null) mapStarted = true }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         if (mapStarted) {
             MapScreen(vm, sheet) { nearby, counts -> TodaySheet(vm, sheet, nearby, counts) }
@@ -189,38 +277,50 @@ fun TodayScreen(vm: GameViewModel, openOnMap: Boolean = false) {
     }
 }
 
-/** Swiping down past the top of the full Today page lowers the sheet. */
-private class PullToLower(val onLower: () -> Unit) : NestedScrollConnection {
-    private var pulled = 0f
-    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-        if (source == NestedScrollSource.UserInput && available.y > 0f) {
-            pulled += available.y
+/**
+ * Swiping down from the top of the full Today page pulls the sheet down with
+ * your finger; scrolling back up raises it again before the page scrolls.
+ */
+private class PullToLower(val sheet: TodaySheetState) : NestedScrollConnection {
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        if (sheet.dragging && source == NestedScrollSource.UserInput && available.y < 0f && (sheet.heightPx ?: 0f) < sheet.maxPx) {
+            sheet.dragBy(available.y)
             return Offset(0f, available.y)
         }
-        if (consumed.y < 0f) pulled = 0f
+        return Offset.Zero
+    }
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (source == NestedScrollSource.UserInput && available.y > 0f) {
+            if (!sheet.dragging) sheet.startDrag()
+            sheet.dragBy(available.y)
+            return Offset(0f, available.y)
+        }
         return Offset.Zero
     }
     override suspend fun onPreFling(available: Velocity): Velocity {
-        if (pulled > 160f) onLower()
-        pulled = 0f
+        if (sheet.dragging) {
+            sheet.release(available.y)
+            return available
+        }
         return Velocity.Zero
     }
 }
 
-/** Drag up or down on [this] to move the sheet a level. */
+/** Drag on [this] to move the sheet: it follows your finger, then springs to a level. */
 private fun Modifier.sheetDrag(sheet: TodaySheetState): Modifier = pointerInput(sheet) {
-    var drag = 0f
+    val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
+    var total = 0f
     detectVerticalDragGestures(
-        onDragStart = { drag = 0f },
-        onDragEnd = {
-            when {
-                drag < -260f -> sheet.level = SheetLevel.FULL
-                drag < -40f -> sheet.up()
-                drag > 260f -> sheet.level = SheetLevel.COLLAPSED
-                drag > 40f -> sheet.down()
-            }
-        },
-    ) { _, dy -> drag += dy }
+        onDragStart = { tracker.resetTracking(); total = 0f; sheet.startDrag() },
+        onDragEnd = { sheet.release(tracker.calculateVelocity().y) },
+        onDragCancel = { sheet.release(0f) },
+    ) { change, dy ->
+        change.consume()
+        // Track the finger's own travel: the sheet moves under it.
+        total += dy
+        tracker.addPosition(change.uptimeMillis, Offset(0f, total))
+        sheet.dragBy(dy)
+    }
 }
 
 @Composable
@@ -241,7 +341,6 @@ private fun ProgressStrip(vm: GameViewModel, now: Long, sheet: TodaySheetState, 
     Column(
         modifier
             .fillMaxWidth()
-            .sheetDrag(sheet)
             .clickable(onClickLabel = "Show quests") { sheet.up() }
             .padding(horizontal = 18.dp)
             .padding(top = 8.dp, bottom = 12.dp)
@@ -270,7 +369,6 @@ private fun MiddleHeader(left: Int, sheet: TodaySheetState) {
     Column(
         Modifier
             .fillMaxWidth()
-            .sheetDrag(sheet)
             .clickable(onClickLabel = "Show the whole Today page") { sheet.up() }
             .padding(horizontal = 18.dp)
             .padding(top = 8.dp, bottom = 6.dp),
@@ -327,7 +425,7 @@ private fun NearbyTab(nearby: @Composable () -> Unit, counts: (@Composable (Modi
 @Composable
 private fun FullToday(vm: GameViewModel, sheet: TodaySheetState, nearby: (@Composable () -> Unit)?, counts: (@Composable (Modifier) -> Unit)?) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val pull = remember(sheet) { PullToLower { sheet.down() } }
+    val pull = remember(sheet) { PullToLower(sheet) }
     Column(Modifier.fillMaxSize().testTag("sheet_full")) {
         Column(Modifier.fillMaxWidth().sheetDrag(sheet).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 4.dp)) {
             SheetHandle(Modifier.align(Alignment.CenterHorizontally))
@@ -384,9 +482,36 @@ fun TodaySheet(vm: GameViewModel, sheet: TodaySheetState, nearby: (@Composable (
     // Unfolded (a fold down the middle) or a tablet: the floating panel.
     val wide = LocalFold.current?.isSeparating == true || widthClass() != WidthClass.COMPACT
     val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.compose.runtime.SideEffect { sheet.scope = scope; sheet.wide = wide }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val level = sheet.level
-        if (level == SheetLevel.FULL) {
+        val margin = 12.dp
+        val marginPx = with(density) { margin.toPx() }
+        sheet.maxPx = with(density) { maxHeight.toPx() } - if (wide) marginPx * 2 else 0f
+        val h = sheet.heightPx
+        val shown = sheet.shown
+        // Measures each level as it rests, and tells the map what's covered (only at rest: not every frame).
+        fun Modifier.measured(right: Boolean): Modifier = onSizeChanged {
+            if (sheet.heightPx != null) return@onSizeChanged
+            val px = it.height.toFloat()
+            sheet.restingPx = px
+            when (sheet.level) {
+                SheetLevel.COLLAPSED -> sheet.collapsedPx = px
+                SheetLevel.MIDDLE -> if (!wide) sheet.middlePx = px
+                SheetLevel.FULL -> {}
+            }
+            if (right && sheet.level == SheetLevel.MIDDLE) {
+                sheet.coverRightPx = it.width + (marginPx * 2).toInt(); sheet.coverBottomPx = 0
+            } else {
+                sheet.coverRightPx = 0; sheet.coverBottomPx = it.height + if (right) (marginPx * 2).toInt() else 0
+            }
+        }
+        val sized = when {
+            h != null -> Modifier.height(with(density) { h.toDp() })
+            shown == SheetLevel.FULL -> Modifier.fillMaxHeight()
+            else -> Modifier
+        }
+        if (wide && sheet.level == SheetLevel.FULL && h == null) {
             Box(
                 Modifier
                     .fillMaxSize()
@@ -394,53 +519,52 @@ fun TodaySheet(vm: GameViewModel, sheet: TodaySheetState, nearby: (@Composable (
                     .onSizeChanged { sheet.coverBottomPx = it.height; sheet.coverRightPx = 0 },
             ) { FullToday(vm, sheet, nearby, counts) }
         } else if (!wide) {
-            val shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+            val round = if (shown == SheetLevel.FULL && h == null) 0.dp else 24.dp
+            val shape = RoundedCornerShape(topStart = round, topEnd = round)
             Column(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .animateContentSize()
+                    .then(sized)
                     .shadow(12.dp, shape)
                     .clip(shape)
                     .background(MaterialTheme.colorScheme.background)
-                    .onSizeChanged { sheet.coverBottomPx = it.height; sheet.coverRightPx = 0 }
+                    .measured(right = false)
+                    // Always on (so a drag survives the content changing under it); on the full page
+                    // the list scrolls first, and a pull from its top moves the sheet instead.
+                    .sheetDrag(sheet)
                     .testTag("quest_sheet"),
             ) {
-                if (level == SheetLevel.COLLAPSED) {
-                    ProgressStrip(vm, now, sheet)
-                } else {
-                    MiddleHeader(lists.forToday.size, sheet)
-                    TopQuests(vm, now, lists, e, onMore = { sheet.up() }, modifier = Modifier.sheetDrag(sheet).padding(horizontal = 16.dp).padding(bottom = 8.dp))
+                when (shown) {
+                    SheetLevel.COLLAPSED -> ProgressStrip(vm, now, sheet)
+                    SheetLevel.MIDDLE -> {
+                        MiddleHeader(lists.forToday.size, sheet)
+                        TopQuests(vm, now, lists, e, onMore = { sheet.up() }, modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp))
+                    }
+                    SheetLevel.FULL -> FullToday(vm, sheet, nearby, counts)
                 }
             }
         } else {
             // Floating on the right, clear of the edges; the map keeps the rest and centres on it.
-            val margin = 12.dp
             val panelW = maxWidth * (if (landscape) 0.42f else 0.45f)
             val shape = RoundedCornerShape(22.dp)
             val panel = Modifier
+                .align(Alignment.BottomEnd)
                 .padding(margin)
                 .width(panelW)
+                .then(if (h == null && shown == SheetLevel.MIDDLE) Modifier.fillMaxHeight() else sized)
                 .shadow(14.dp, shape)
                 .clip(shape)
                 .background(MaterialTheme.colorScheme.background)
-            if (level == SheetLevel.COLLAPSED) {
-                Box(
-                    panel
-                        .align(Alignment.BottomEnd)
-                        .onSizeChanged { sheet.coverRightPx = 0; sheet.coverBottomPx = it.height + with(density) { (margin * 2).roundToPx() } },
-                ) { ProgressStrip(vm, now, sheet) }
+                .measured(right = true)
+            if (shown == SheetLevel.COLLAPSED) {
+                Box(panel.sheetDrag(sheet)) { ProgressStrip(vm, now, sheet) }
             } else {
                 var tab by rememberSaveable { mutableIntStateOf(0) }
-                Column(
-                    panel
-                        .align(Alignment.TopEnd)
-                        .fillMaxHeight()
-                        .onSizeChanged { sheet.coverBottomPx = 0; sheet.coverRightPx = it.width + with(density) { (margin * 2).roundToPx() } }
-                        .testTag("quest_panel"),
-                ) {
-                    Column(Modifier.fillMaxWidth().sheetDrag(sheet).padding(horizontal = 16.dp).padding(top = 10.dp, bottom = 4.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(panel.testTag("quest_panel")) {
+                    Column(Modifier.fillMaxWidth().sheetDrag(sheet).padding(horizontal = 16.dp).padding(top = 6.dp, bottom = 4.dp)) {
+                        SheetHandle(Modifier.align(Alignment.CenterHorizontally))
+                        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(leftText(lists.forToday.size), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                             SheetButton("▾", "Shrink to the progress bar") { sheet.down() }
                             SheetButton("▴", "Show the whole Today page") { sheet.up() }

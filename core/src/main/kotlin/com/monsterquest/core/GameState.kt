@@ -59,6 +59,8 @@ data class Hero(
     val spellPaths: Map<String, Int> = emptyMap(),
     /** Mastery (1..5) of each spell's path. */
     val spellMastery: Map<String, Int> = emptyMap(),
+    /** Times each rank-5 spell was cast in battle since its last mastery rank (mastery needs practice, see [SpellMastery.castsFor]). */
+    val spellPractice: Map<String, Int> = emptyMap(),
     val heroClass: HeroClass = HeroClass.NONE,
     /** Set once a class (or staying an Adventurer) is picked at level 5. */
     val classChosen: Boolean = false,
