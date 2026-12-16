@@ -1095,7 +1095,7 @@ abstract class ScreenshotBase(private val device: String) {
             androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
             rule.waitForIdle()
             capture("29_fold_c", 1_000)
-            if (app.resources.configuration.screenWidthDp < 600) rule.onNodeWithText("Nearby").assertDoesNotExist()
+            if (app.resources.configuration.screenWidthDp < 600) rule.onNodeWithTag("middle_nearby").assertDoesNotExist()
         }
         rule.onNodeWithText("OpenStreetMap contributors", substring = true).assertExists()
     }
