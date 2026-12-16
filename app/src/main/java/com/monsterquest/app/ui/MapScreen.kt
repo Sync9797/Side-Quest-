@@ -353,33 +353,33 @@ fun MapScreen(
                         // Boss shrines stand taller so they're easy to spot from afar.
                         val (bw, bh) = if (sh.isBoss) 60 to 110 else 48 to 88
                         add(MapSprite("sh:${sh.id}", sh.lat, sh.lon, sprite("shrine_${sh.tier}_$beacon", bw, bh) { c, w, h -> drawShrineOn(c, w, h, sh.tier, beacon) }, bw, bh, anchorY = 0.945f,
-                            marker = MapMarker(MarkerShape.DIAMOND, if (beacon == BeaconState.OPEN) Color(0xFF8B5CF6) else Color(0xFF9AA0A6), if (sh.isBoss) 18 else 14)) { pick = MapPick.ShrinePick(sh) })
+                            marker = MapMarker(MarkerGlyph.TOWER, if (beacon == BeaconState.OPEN) shrinePinColor(sh) else Color(0xFF9AA0A6), sh.isBoss)) { pick = MapPick.ShrinePick(sh) })
                     }
                     dens.forEach { den ->
                         add(MapSprite("dn:${den.id}", den.lat, den.lon, sprite("den_${den.species.element}", 56, 48) { c, w, h -> drawDenOn(c, w, h, den.species.element) }, 56, 48, anchorY = 0.93f,
-                            marker = MapMarker(MarkerShape.CIRCLE, den.species.element.markerColor())) { pick = MapPick.DenPick(den) })
+                            marker = MapMarker(MarkerGlyph.PAW, den.species.element.markerColor())) { pick = MapPick.DenPick(den) })
                     }
                     villains.forEach { v ->
                         val isVillain = v.tier == VillainTier.VILLAIN
                         add(MapSprite("vl:${v.id}", v.lat, v.lon, sprite("villain_$isVillain", 46, 69) { c, w, h -> drawVillainOn(c, w, h, isVillain) }, 46, 69, anchorY = 0.955f,
-                            marker = MapMarker(MarkerShape.TRIANGLE, Color(0xFFE5484D), if (isVillain) 18 else 14)) { pick = MapPick.VillainPick(v) })
+                            marker = MapMarker(MarkerGlyph.SWORDS, Color(0xFFE5484D), isVillain)) { pick = MapPick.VillainPick(v) })
                     }
                     traders.forEach { t ->
                         add(MapSprite("tr:${t.id}", t.lat, t.lon, sprite("trader", 52, 52) { c, w, h -> drawTraderOn(c, w, h) }, 52, 52, anchorY = 0.9f,
-                            marker = MapMarker(MarkerShape.SQUARE, Color(0xFFE8A33D))) { pick = MapPick.TraderPick(t) })
+                            marker = MapMarker(MarkerGlyph.BAG, Color(0xFFE8A33D))) { pick = MapPick.TraderPick(t) })
                     }
                     facilities.forEach { f ->
                         val locked = !com.monsterquest.core.Facilities.academyOpen(f, now)
                         add(MapSprite("fc:${f.id}", f.lat, f.lon, sprite("facility_${f.role}_$locked", 34, 34) { c, w, h -> drawFacilityOn(c, w, h, f.role, locked) }, 34, 34, anchorY = 0.5f,
-                            marker = MapMarker(MarkerShape.CIRCLE, Color(0xFF6B7280), 10)) { pick = MapPick.FacilityPick(f) })
+                            marker = MapMarker(MarkerGlyph.PLUS, Color(0xFF6B7280))) { pick = MapPick.FacilityPick(f) })
                     }
                     dungeons.forEach { dg ->
                         add(MapSprite("dg:${dg.id}", dg.lat, dg.lon, sprite("dungeon_${dg.stars}", 60, 60) { c, w, h -> drawDungeonOn(c, w, h, dg.stars) }, 60, 60, anchorY = 0.95f,
-                            marker = MapMarker(MarkerShape.SQUARE, Color(0xFF2B2F36), 16)) { pick = MapPick.DungeonPick(dg) })
+                            marker = MapMarker(MarkerGlyph.GATE, Color(0xFF3A3F48))) { pick = MapPick.DungeonPick(dg) })
                     }
                     nomads.forEach { n ->
                         add(MapSprite("nm:${n.id}", n.lat, n.lon, sprite("nomad", 52, 52) { c, w, h -> drawNomadOn(c, w, h) }, 52, 52, anchorY = 0.9f,
-                            marker = MapMarker(MarkerShape.RING, Color(0xFF2F5BEA))) { pick = MapPick.NomadPick(n) })
+                            marker = MapMarker(MarkerGlyph.TENT, Color(0xFF2F5BEA))) { pick = MapPick.NomadPick(n) })
                     }
                     if (loc != null) {
                         val outfit = HeroOutfit.of(vm.state, hoodDown = true)
@@ -414,6 +414,19 @@ fun MapScreen(
                     vm.walkRoute?.path?.takeIf { it.size >= 2 }?.let { MapRoute(gameMap, it) }
                     risen?.let { RisenShrineFx(gameMap, it) }
                     MapSprites(gameMap, sprites)
+                }
+                // The 2-mile view: say where you are and how to get back.
+                androidx.compose.animation.AnimatedVisibility(
+                    gameMap.overview,
+                    Modifier.align(Alignment.TopCenter).padding(end = coverRight).padding(top = 12.dp),
+                    enter = androidx.compose.animation.fadeIn(),
+                    exit = androidx.compose.animation.fadeOut(),
+                ) {
+                    Text(
+                        "2-mile view · pinch in to go back",
+                        fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = Color.White,
+                        modifier = Modifier.background(Color(0xE614161B), RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 7.dp).testTag("map_overview"),
+                    )
                 }
                 // The compass (with any food below it) and the weather, at the top right of the visible map.
                 Column(Modifier.align(Alignment.TopEnd).padding(end = coverRight).padding(10.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1470,4 +1483,12 @@ private fun LoadingRing(modifier: Modifier = Modifier) {
     } else {
         androidx.compose.material3.CircularProgressIndicator(modifier = modifier, strokeWidth = 2.5.dp, color = Gold)
     }
+}
+
+/** A ready shrine's pin colour: purple for a boss, else by tier (teal item, slate silver, gold gold). */
+private fun shrinePinColor(sh: com.monsterquest.core.Shrine): Color = when {
+    sh.isBoss -> Color(0xFF8B5CF6)
+    sh.tier == ShrineTier.GOLD -> Color(0xFFD9A53E)
+    sh.tier == ShrineTier.SILVER -> Color(0xFF7C8FB0)
+    else -> Color(0xFF3FA796)
 }

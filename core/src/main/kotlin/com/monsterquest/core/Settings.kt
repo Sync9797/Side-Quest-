@@ -64,6 +64,8 @@ data class Settings(
     val countWorkouts: Boolean = true,
     /** The player's age, for heart-rate zones (null: [Workouts.DEFAULT_AGE]). */
     val age: Int? = null,
+    /** The app a workout's Open button launches (a package name); null: the app that recorded it. */
+    val workoutApp: String? = null,
     /** Water: a silent notification that stays in the panel during the window, with + 1 cup (see [WaterReminders]). */
     val waterPanel: Boolean = false,
     /** Water: a reminder to drink every [waterEveryMin] minutes during the window. */

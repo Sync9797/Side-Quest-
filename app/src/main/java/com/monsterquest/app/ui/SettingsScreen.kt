@@ -1,5 +1,6 @@
 package com.monsterquest.app.ui
 
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -444,6 +445,7 @@ internal fun WorkoutSettings(vm: GameViewModel) {
                     null -> Text("Workouts need Health Connect, which isn't available here.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            WorkoutAppChoice(vm)
         }
     }
 }
@@ -551,6 +553,43 @@ private fun CalendarPicker(vm: GameViewModel) {
                 Spacer(Modifier.width(8.dp))
                 Text(cal.name, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
+        }
+    }
+}
+
+/**
+ * Which app a workout's Open button launches on the Health page: the app that
+ * recorded it, or one you pick. Only workout apps installed here are listed.
+ */
+@Composable
+private fun WorkoutAppChoice(vm: GameViewModel) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val chosen = vm.state.settings.workoutApp
+    val seen = vm.workouts.mapNotNull { it.sourcePackage }.distinct()
+    val apps = remember(seen) { HealthSteps.installedWorkoutApps(context, seen) }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.padding(top = 12.dp).testTag("workout_app_choice")) {
+        Text("Workout app", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = 15.sp)
+        Text("Which app opens when you tap Open on a workout in Health.", fontSize = 12.sp, color = muted)
+        val options = listOf<Pair<String?, String>>(null to "The app that recorded it") + apps
+        options.forEach { (pkg, name) ->
+            Row(
+                Modifier.fillMaxWidth()
+                    .selectable(chosen == pkg) { vm.updateSettings { it.copy(workoutApp = pkg) } }
+                    .padding(vertical = 6.dp)
+                    .testTag("workout_app_${pkg ?: "recorded"}"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                androidx.compose.material3.RadioButton(selected = chosen == pkg, onClick = null)
+                Spacer(Modifier.width(8.dp))
+                Text(name, fontSize = 14.sp)
+            }
+        }
+        if (apps.isEmpty()) {
+            Text("No workout apps found on this phone yet (WHOOP, Strava, Garmin, Fitbit and others show up here once installed).", fontSize = 12.sp, color = muted)
+        }
+        if (chosen != null && apps.none { it.first == chosen }) {
+            Text("Your chosen app isn't installed any more, so the app that recorded each workout opens instead.", fontSize = 12.sp, color = muted)
         }
     }
 }

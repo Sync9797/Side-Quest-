@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertCountEquals
@@ -451,6 +452,46 @@ abstract class ScreenshotBase(private val device: String) {
             val v = vm()
             v.debugSetLocation(40.7580, -73.9855, World.proceduralShrines(40.7580, -73.9855))
             shot("06f_map_far") { AppRoot(v, Tab.MAP) }
+        } finally {
+            com.monsterquest.app.ui.GameMap.testStartZoom = null
+        }
+    }
+
+    /**
+     * The 2-mile view: zoomed all the way out, a pinch out that starts there pulls
+     * back to a flat map with every place as a pin; a pinch in comes back.
+     */
+    @Test fun mapOverview() {
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        // One level in: the first pinch out only reaches the farthest zoom (no 2-mile view yet).
+        com.monsterquest.app.ui.GameMap.testStartZoom = com.monsterquest.app.ui.GameMap.MIN_ZOOM + 1
+        try {
+            val v = vm()
+            v.debugSetLocation(40.7580, -73.9855, World.proceduralShrines(40.7580, -73.9855))
+            shot("06l_map_overview") { AppRoot(v, Tab.MAP) }
+            rule.onNodeWithTag("map_overview").assertDoesNotExist()
+            val map = rule.onAllNodesWithTag("game_map", useUnmergedTree = true)[0]
+            fun pinch(out: Boolean) {
+                map.performTouchInput {
+                    // Above the quest sheet.
+                    val c = androidx.compose.ui.geometry.Offset(width / 2f, height * 0.22f)
+                    val far = 300f; val near = 60f
+                    val (a, b) = if (out) far to near else near to far
+                    pinch(
+                        androidx.compose.ui.geometry.Offset(c.x - a, c.y), androidx.compose.ui.geometry.Offset(c.x - b, c.y),
+                        androidx.compose.ui.geometry.Offset(c.x + a, c.y), androidx.compose.ui.geometry.Offset(c.x + b, c.y),
+                        durationMillis = 300,
+                    )
+                }
+                settle(1200)
+            }
+            pinch(out = true)
+            rule.onNodeWithTag("map_overview").assertDoesNotExist()
+            pinch(out = true)
+            rule.onNodeWithTag("map_overview").assertExists()
+            capture("06l_map_overview", 300)
+            pinch(out = false)
+            rule.onNodeWithTag("map_overview").assertDoesNotExist()
         } finally {
             com.monsterquest.app.ui.GameMap.testStartZoom = null
         }

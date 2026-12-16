@@ -760,14 +760,14 @@ private fun WorkoutsSection(vm: GameViewModel, nowMs: Long) {
                     modifier = Modifier.padding(top = 6.dp).testTag("workouts_week"),
                 )
                 WorkoutStats(week.totals)
-                week.sessions.take(7).forEach { WorkoutLine(it, zones) }
+                week.sessions.take(7).forEach { WorkoutLine(it, zones, vm.state.settings.workoutApp) }
                 if (n > 7) Text("+ ${n - 7} more", fontSize = 12.sp, color = muted, modifier = Modifier.padding(top = 4.dp))
             } else {
                 Text(
                     if (week.last != null) "None yet this week. Your last one:" else "No workouts in the last month yet.",
                     fontSize = 13.sp, color = muted, modifier = Modifier.padding(top = 6.dp),
                 )
-                week.last?.let { WorkoutLine(it, zones) }
+                week.last?.let { WorkoutLine(it, zones, vm.state.settings.workoutApp) }
                 if (week.last == null) {
                     Text(
                         "Ones from WHOOP, a watch or a fitness app show up here once they reach Health Connect.",
@@ -834,7 +834,7 @@ private fun distanceText(m: Double): String {
  * button to open the app that recorded it.
  */
 @Composable
-private fun WorkoutLine(w: com.monsterquest.core.WorkoutSession, zones: com.monsterquest.core.HeartZones) {
+private fun WorkoutLine(w: com.monsterquest.core.WorkoutSession, zones: com.monsterquest.core.HeartZones, chosen: String? = null) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val name = w.title ?: w.kind.label.replaceFirstChar { it.uppercase() }
     val effort = w.averageBpm?.let { com.monsterquest.core.Workouts.effort(it, zones) }
@@ -895,11 +895,20 @@ private fun WorkoutLine(w: com.monsterquest.core.WorkoutSession, zones: com.mons
                         fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp),
                     )
                 }
+                // Your chosen workout app (Settings), else the one that recorded it.
+                val chosenName = remember(chosen) { chosen?.let { com.monsterquest.app.data.HealthSteps.appLabel(context, it) } }
+                var couldNot by remember { mutableStateOf(false) }
                 SmallButton(
-                    w.source?.let { "Open in $it" } ?: "Open Health Connect",
-                    { com.monsterquest.app.data.HealthSteps.openWorkoutApp(context, w.sourcePackage) },
+                    (chosenName ?: w.source)?.let { "Open in $it" } ?: "Open workout app",
+                    { couldNot = !com.monsterquest.app.data.HealthSteps.openWorkoutApp(context, listOf(chosen, w.sourcePackage)) },
                     Modifier.fillMaxWidth().padding(top = 8.dp).testTag("workout_open_${w.id}"),
                 )
+                if (couldNot) {
+                    Text(
+                        "That app isn't installed here. Pick your workout app in Settings, under Workouts.",
+                        fontSize = 12.sp, color = muted, modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
             }
         }
     }

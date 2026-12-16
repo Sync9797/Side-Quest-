@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.composed
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -129,8 +131,79 @@ class GameMap internal constructor(val fake: Boolean) {
         m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).bearing(0.0).build()), 400)
     }
 
+    /**
+     * The 2-mile view: flat, straight down, with places as pins. Reached only by
+     * a second pinch out after resting at the farthest normal zoom.
+     */
+    var overview by mutableStateOf(false)
+        private set
+
+    /** Resting at the farthest normal zoom (where another pinch out opens [overview]). */
+    fun atFloor(): Boolean {
+        if (overview) return false
+        val m = map ?: return fakeZoom <= fakeFloor() + 0.05
+        return m.cameraPosition.zoom <= m.minZoomLevel + 0.05
+    }
+
+    /** The zoom where the nearest screen edge is [reachM] from the middle, at [lat]. */
+    private fun reachZoom(lat: Double, reachM: Double): Double? {
+        val halfDp = minOf(view?.width ?: widthPx, view?.height ?: heightPx) / 2.0 / density
+        if (halfDp <= 0) return null
+        // MapLibre's tiles are 512 points wide: meters per point at zoom z is 78,271.5 x cos(latitude) / 2^z.
+        return ln(78_271.517 * cos(Math.toRadians(lat)) * halfDp / reachM) / ln(2.0)
+    }
+
+    private fun fakeFloor() = MIN_ZOOM
+
+    /** Pulls back to the 2-mile view, flattening the map on the way. */
+    fun enterOverview() {
+        if (overview) return
+        overview = true
+        val m = map
+        if (m == null) {
+            fakeZoom = reachZoom(fakeCenter.latitude, OVERVIEW_REACH_M) ?: (MIN_ZOOM - 2.6); tick++; return
+        }
+        val lat = m.cameraPosition.target?.latitude ?: return
+        val z = reachZoom(lat, OVERVIEW_REACH_M) ?: return
+        m.setMinZoomPreference(z.coerceAtLeast(9.0))
+        buildings(m, false)
+        m.animateCamera(CameraUpdateFactory.newCameraPosition(framed(CameraPosition.Builder(m.cameraPosition), z.coerceAtLeast(9.0)).build()), 900)
+    }
+
+    /** Back from the 2-mile view to the usual farthest zoom. */
+    fun exitOverview() {
+        if (!overview) return
+        overview = false
+        val m = map
+        if (m == null) {
+            fakeZoom = fakeFloor(); tick++; return
+        }
+        val lat = m.cameraPosition.target?.latitude ?: return
+        val z = (reachZoom(lat, ZOOM_REACH_M) ?: MIN_ZOOM).coerceIn(12.0, MAX_ZOOM - 1)
+        buildings(m, true)
+        // Raise the floor only once there: raising it first would snap the camera in.
+        val done = object : MapLibreMap.CancelableCallback {
+            override fun onCancel() { if (!overview) { floorFor = 0; m.setMinZoomPreference(z) } }
+            override fun onFinish() { if (!overview) { floorFor = 0; m.setMinZoomPreference(z) } }
+        }
+        m.animateCamera(CameraUpdateFactory.newCameraPosition(framed(CameraPosition.Builder(m.cameraPosition), z).build()), 700, done)
+    }
+
+    /** Shows or hides the style's 3D buildings (hidden in the flat 2-mile view). */
+    private fun buildings(m: MapLibreMap, show: Boolean) {
+        val style = m.style ?: return
+        for (layer in style.layers) {
+            if (layer is org.maplibre.android.style.layers.FillExtrusionLayer) {
+                runCatching {
+                    layer.setProperties(org.maplibre.android.style.layers.PropertyFactory.visibility(if (show) "visible" else "none"))
+                }
+            }
+        }
+    }
+
     /** Zooms (and tilts to match) around the hero. */
     fun zoomTo(z: Double) {
+        if (overview) return
         val m = map
         if (m == null) {
             fakeZoom = z.coerceIn(MIN_ZOOM, MAX_ZOOM); tick++; return
@@ -153,7 +226,7 @@ class GameMap internal constructor(val fake: Boolean) {
         val bottom = minOf(insetBottomPx.toDouble(), h * 0.5)
         val right = minOf(insetRightPx.toDouble(), w * 0.6)
         val top = minOf(h * lookAhead(zoom), (h - bottom) * 0.6)
-        return b.zoom(zoom).tilt(tiltFor(zoom)).padding(0.0, top, right, bottom)
+        return b.zoom(zoom).tilt(if (overview) 0.0 else tiltFor(zoom)).padding(0.0, top, right, bottom)
     }
 
     /** How much of the map the quest sheet (bottom) or the floating panel (right) covers, in pixels. */
@@ -174,6 +247,7 @@ class GameMap internal constructor(val fake: Boolean) {
 
     /** One level in, smoothly (a double-tap). */
     fun zoomIn() {
+        if (overview) return exitOverview()
         val m = map ?: return zoomBy(1.0)
         val z = (m.cameraPosition.zoom + 1).coerceAtMost(m.maxZoomLevel)
         m.animateCamera(CameraUpdateFactory.newCameraPosition(framed(CameraPosition.Builder(m.cameraPosition), z).build()), 250)
@@ -233,14 +307,14 @@ class GameMap internal constructor(val fake: Boolean) {
             val dLon = MAP_REACH_M / (111_320.0 * cos(Math.toRadians(lat)))
             m.setLatLngBoundsForCameraTarget(LatLngBounds.from(lat + dLat, lon + dLon, lat - dLat, lon - dLon))
         }
+        if (overview) return
         val v = view ?: return
         val halfDp = minOf(v.width, v.height) / 2.0 / density
         if (halfDp <= 0) return
         val key = (halfDp * 1000).toInt() + (lat * 10).toInt()
         if (key == floorFor) return
         floorFor = key
-        // MapLibre's tiles are 512 points wide: meters per point at zoom z is 78,271.5 x cos(latitude) / 2^z.
-        val z = ln(78_271.517 * cos(Math.toRadians(lat)) * halfDp / ZOOM_REACH_M) / ln(2.0)
+        val z = reachZoom(lat, ZOOM_REACH_M) ?: return
         m.setMinZoomPreference(z.coerceIn(12.0, MAX_ZOOM - 1))
     }
 
@@ -345,7 +419,7 @@ class GameMap internal constructor(val fake: Boolean) {
     companion object {
         const val START_ZOOM = 16.0
         const val MIN_ZOOM = 14.0
-        /** Zoomed out past this, places show as small shapes instead of their pictures (see [MapMarker]). */
+        /** Zoomed out past this, places show as pins instead of their pictures (see [MapMarker]). */
         const val FAR_ZOOM = 15.0
         /** Tests only: where the stand-in map starts zoomed. */
         internal var testStartZoom: Double? = null
@@ -356,6 +430,8 @@ class GameMap internal constructor(val fake: Boolean) {
         const val MAP_REACH_M = 1_609.0
         /** How far out you can zoom: the nearest screen edge stays within about a quarter mile of you. */
         const val ZOOM_REACH_M = 402.0
+        /** The 2-mile view: the nearest screen edge about 2 miles from you. */
+        const val OVERVIEW_REACH_M = 3_219.0
         const val SOURCE_ID = "openmaptiles"
         private const val SOURCE_ZOOM = 14
         private const val STREET_STEP_M = 70.0
@@ -504,6 +580,7 @@ fun GameMapView(gm: GameMap, modifier: Modifier = Modifier, onUserTurn: () -> Un
     Box(
         modifier
             .background(Color(0xFFE8E4DC))
+            .then(Modifier.testTag("game_map"))
             .pointerInput(gm) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -511,6 +588,11 @@ fun GameMapView(gm: GameMap, modifier: Modifier = Modifier, onUserTurn: () -> Un
                     // 0 tap, 1 double-tap pending, 2 slide-zoom, 3 turn, 4 pinch
                     var mode = if (second) 1 else 0
                     val startZoom = gm.zoom
+                    // The 2-mile view opens only from a fresh pinch out that starts already resting at the
+                    // farthest zoom (never by zooming all the way out in one go), and a pinch in closes it.
+                    val fromFloor = gm.atFloor()
+                    var pinchScale = 1f
+                    var switched = false
                     var prev = down.position
                     // Turning pivots around the hero, who stands lower on screen when zoomed in.
                     val center = Offset((size.width - gm.insetRightPx) / 2f, size.height * (0.5f + GameMap.lookAhead(gm.zoom).toFloat() / 2f) - gm.insetBottomPx / 2f)
@@ -535,7 +617,13 @@ fun GameMapView(gm: GameMap, modifier: Modifier = Modifier, onUserTurn: () -> Un
                         if (pressed.size >= 2) {
                             mode = 4
                             val z = ev.calculateZoom()
-                            if (z > 0f && z != 1f) gm.zoomBy(ln(z.toDouble()) / ln(2.0))
+                            if (z > 0f) pinchScale *= z
+                            when {
+                                switched -> {}
+                                gm.overview -> if (pinchScale > 1.15f) { gm.exitOverview(); switched = true }
+                                fromFloor && pinchScale < 0.85f -> { gm.enterOverview(); switched = true }
+                                z > 0f && z != 1f -> gm.zoomBy(ln(z.toDouble()) / ln(2.0))
+                            }
                             val twist = ev.calculateRotation()
                             // A real twist, not the slight turn every pinch has.
                             if (abs(twist) > 2f) turned.value()
@@ -550,7 +638,13 @@ fun GameMapView(gm: GameMap, modifier: Modifier = Modifier, onUserTurn: () -> Un
                                 val dy = c.position.y - down.position.y
                                 if (abs(dy) > slop) mode = 2
                                 // Down zooms in, up zooms out.
-                                if (mode == 2) gm.zoomTo(startZoom + dy / pxPerLevel)
+                                if (mode == 2) {
+                                    if (gm.overview) {
+                                        if (dy > slop * 3 && !switched) { gm.exitOverview(); switched = true }
+                                    } else {
+                                        gm.zoomTo(startZoom + dy / pxPerLevel)
+                                    }
+                                }
                                 c.consume()
                             }
                             0 -> if ((c.position - down.position).getDistance() > slop) {
@@ -628,40 +722,66 @@ class MapSprite(
     val onClick: (() -> Unit)? = null,
 )
 
-enum class MarkerShape { CIRCLE, RING, DIAMOND, SQUARE, TRIANGLE }
+/** What a place's pin shows inside it. */
+enum class MarkerGlyph { TOWER, PAW, SWORDS, BAG, PLUS, GATE, TENT }
 
-/** A place zoomed out: a small flat [shape] in its kind's [color], so a crowded map stays easy to read. */
-class MapMarker(val shape: MarkerShape, val color: Color, val sizeDp: Int = 14)
+/**
+ * A place zoomed out (and in the 2-mile view): a rounded box pin in its
+ * kind's [color] with a white [glyph], its point on the spot. [big] for boss
+ * shrines and villains.
+ */
+class MapMarker(val glyph: MarkerGlyph, val color: Color, val big: Boolean = false)
 
-/** Draws a [MapMarker] centred in its box, with a white edge and a soft dark halo so it reads on light and dark maps. */
+/** Draws a [MapMarker]: the boxed pin with a dark outline and a soft shadow, the glyph in white line. */
 @Composable
-private fun MarkerDot(m: MapMarker, modifier: Modifier) {
-    Canvas(modifier.size((m.sizeDp + 14).dp)) {
-        val r = m.sizeDp.dp.toPx() / 2f
-        val c = center
-        val path = Path().apply {
-            when (m.shape) {
-                MarkerShape.CIRCLE, MarkerShape.RING -> addOval(androidx.compose.ui.geometry.Rect(c, r))
-                MarkerShape.DIAMOND -> {
-                    val d = r * 1.2f
-                    moveTo(c.x, c.y - d); lineTo(c.x + d, c.y); lineTo(c.x, c.y + d); lineTo(c.x - d, c.y); close()
-                }
-                MarkerShape.SQUARE -> addRoundRect(
-                    androidx.compose.ui.geometry.RoundRect(androidx.compose.ui.geometry.Rect(c, r * 0.92f), androidx.compose.ui.geometry.CornerRadius(r * 0.28f)),
-                )
-                MarkerShape.TRIANGLE -> {
-                    moveTo(c.x, c.y - r * 1.15f); lineTo(c.x + r * 1.1f, c.y + r * 0.85f); lineTo(c.x - r * 1.1f, c.y + r * 0.85f); close()
-                }
-            }
+private fun MarkerPin(m: MapMarker, modifier: Modifier) {
+    val w = if (m.big) 34.dp else 28.dp
+    Canvas(modifier.size(w, w * (52f / 44f))) {
+        // Drawn in the pin's own 44 x 52 grid.
+        val u = size.width / 44f
+        fun x(v: Float) = v * u
+        val pin = Path().apply {
+            moveTo(x(22f), x(50f)); lineTo(x(14f), x(40f)); lineTo(x(8f), x(40f))
+            quadraticTo(x(4f), x(40f), x(4f), x(36f)); lineTo(x(4f), x(8f))
+            quadraticTo(x(4f), x(4f), x(8f), x(4f)); lineTo(x(36f), x(4f))
+            quadraticTo(x(40f), x(4f), x(40f), x(8f)); lineTo(x(40f), x(36f))
+            quadraticTo(x(40f), x(40f), x(36f), x(40f)); lineTo(x(30f), x(40f)); close()
         }
         val round = androidx.compose.ui.graphics.StrokeJoin.Round
-        drawPath(path, Color(0x66000000), style = Stroke(width = 5.dp.toPx(), join = round))
-        if (m.shape == MarkerShape.RING) {
-            drawPath(path, Color.White)
-            drawPath(path, m.color, style = Stroke(width = 4.dp.toPx(), join = round))
-        } else {
-            drawPath(path, m.color)
-            drawPath(path, Color.White, style = Stroke(width = 2.dp.toPx(), join = round))
+        val cap = androidx.compose.ui.graphics.StrokeCap.Round
+        translate(0f, x(1.5f)) { drawPath(pin, Color(0x55000000)) }
+        drawPath(pin, m.color)
+        drawPath(pin, Color(0xFF14161B), style = Stroke(width = x(2.5f), join = round))
+        // The glyph: a 24 grid placed at (10, 10) inside the box.
+        fun g(v: Float) = x(v + 10f)
+        val line = Stroke(width = x(2.4f), join = round, cap = cap)
+        val white = Color.White
+        when (m.glyph) {
+            MarkerGlyph.TOWER -> {
+                drawPath(Path().apply { moveTo(g(7f), g(20f)); lineTo(g(7f), g(9f)); lineTo(g(12f), g(4f)); lineTo(g(17f), g(9f)); lineTo(g(17f), g(20f)); close() }, white, style = line)
+                drawPath(Path().apply { moveTo(g(10f), g(20f)); lineTo(g(10f), g(15f)); lineTo(g(14f), g(15f)); lineTo(g(14f), g(20f)) }, white, style = line)
+            }
+            MarkerGlyph.PAW -> {
+                drawOval(white, androidx.compose.ui.geometry.Offset(g(7.5f), g(11.5f)), androidx.compose.ui.geometry.Size(x(9f), x(8f)))
+                listOf(6.5f to 9.5f, 10f to 6f, 14f to 6f, 17.5f to 9.5f).forEach { (cx, cy) -> drawCircle(white, x(1.9f), androidx.compose.ui.geometry.Offset(g(cx), g(cy))) }
+            }
+            MarkerGlyph.SWORDS -> {
+                drawPath(Path().apply { moveTo(g(5f), g(5f)); lineTo(g(19f), g(19f)); moveTo(g(19f), g(5f)); lineTo(g(5f), g(19f)) }, white, style = line)
+                drawPath(Path().apply { moveTo(g(5f), g(15f)); lineTo(g(9f), g(19f)); moveTo(g(19f), g(15f)); lineTo(g(15f), g(19f)) }, white, style = line)
+            }
+            MarkerGlyph.BAG -> {
+                drawRoundRect(white, androidx.compose.ui.geometry.Offset(g(5f), g(9f)), androidx.compose.ui.geometry.Size(x(14f), x(11f)), androidx.compose.ui.geometry.CornerRadius(x(2f)), style = line)
+                drawPath(Path().apply { moveTo(g(9f), g(9f)); lineTo(g(9f), g(7f)); quadraticTo(g(9f), g(4f), g(12f), g(4f)); quadraticTo(g(15f), g(4f), g(15f), g(7f)); lineTo(g(15f), g(9f)) }, white, style = line)
+            }
+            MarkerGlyph.PLUS -> drawPath(Path().apply { moveTo(g(12f), g(6f)); lineTo(g(12f), g(18f)); moveTo(g(6f), g(12f)); lineTo(g(18f), g(12f)) }, white, style = Stroke(width = x(3.2f), cap = cap))
+            MarkerGlyph.GATE -> {
+                drawPath(Path().apply { moveTo(g(5f), g(20f)); lineTo(g(5f), g(11f)); quadraticTo(g(5f), g(4f), g(12f), g(4f)); quadraticTo(g(19f), g(4f), g(19f), g(11f)); lineTo(g(19f), g(20f)); close() }, white, style = line)
+                drawPath(Path().apply { moveTo(g(9.5f), g(20f)); lineTo(g(9.5f), g(13f)); quadraticTo(g(9.5f), g(10.5f), g(12f), g(10.5f)); quadraticTo(g(14.5f), g(10.5f), g(14.5f), g(13f)); lineTo(g(14.5f), g(20f)) }, white, style = line)
+            }
+            MarkerGlyph.TENT -> {
+                drawPath(Path().apply { moveTo(g(3f), g(20f)); lineTo(g(12f), g(5f)); lineTo(g(21f), g(20f)); close() }, white, style = line)
+                drawPath(Path().apply { moveTo(g(9f), g(20f)); lineTo(g(12f), g(14f)); lineTo(g(15f), g(20f)) }, white, style = line)
+            }
         }
     }
 }
@@ -689,8 +809,8 @@ private fun Modifier.trot(): Modifier = composed {
  */
 @Composable
 fun MapSprites(gm: GameMap, sprites: List<MapSprite>) {
-    // Zoomed out: places turn into small shapes. Only flips when the zoom crosses the line, not on every camera move.
-    val far by remember(gm) { androidx.compose.runtime.derivedStateOf { gm.tick; gm.zoom < GameMap.FAR_ZOOM } }
+    // Zoomed out (and in the 2-mile view): places turn into pins. Only flips when the zoom crosses the line, not on every camera move.
+    val far by remember(gm) { androidx.compose.runtime.derivedStateOf { gm.tick; gm.overview || gm.zoom < GameMap.FAR_ZOOM } }
     Layout(
         content = {
             sprites.forEach { s ->
@@ -702,7 +822,7 @@ fun MapSprites(gm: GameMap, sprites: List<MapSprite>) {
                 ) else Modifier
                 val m = s.marker
                 if (far && m != null) {
-                    MarkerDot(m, Modifier.graphicsLayer { alpha = s.alpha }.then(tap))
+                    MarkerPin(m, Modifier.graphicsLayer { alpha = s.alpha }.then(tap))
                 } else {
                     Image(
                         s.image,
@@ -725,10 +845,10 @@ fun MapSprites(gm: GameMap, sprites: List<MapSprite>) {
                 val s = sprites[i]
                 val (lat, lon) = s.at?.invoke() ?: (s.lat to s.lon)
                 val at = gm.toScreen(lat, lon) ?: return@forEachIndexed
-                // A shape sits centred on its spot; a picture stands on it.
+                // A pin's point sits on its spot; a picture stands on it.
                 val shape = far && s.marker != null
                 val x = at.x - p.width * (if (shape) 0.5f else s.anchorX)
-                val y = at.y - p.height * (if (shape) 0.5f else s.anchorY)
+                val y = at.y - p.height * (if (shape) 0.96f else s.anchorY)
                 // Off screen: skip.
                 if (x > constraints.maxWidth || y > constraints.maxHeight || x + p.width < 0 || y + p.height < 0) return@forEachIndexed
                 p.place(x.toInt(), y.toInt(), zIndex = at.y)

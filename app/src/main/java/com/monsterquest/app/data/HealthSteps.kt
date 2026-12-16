@@ -157,20 +157,36 @@ object HealthSteps {
         HealthConnectClient.getOrCreate(context).permissionController.getGrantedPermissions().containsAll(workoutPermissions)
     }.getOrDefault(false)
 
+    /** Workout apps the game can see (listed in the manifest's queries) and open from a workout. */
+    val KNOWN_WORKOUT_APPS = listOf(
+        "com.whoop.android", "com.google.android.apps.fitness", "com.sec.android.app.shealth", "com.fitbit.FitbitMobile",
+        "com.garmin.android.apps.connectmobile", "com.strava", "com.ouraring.oura", "fi.polar.polarflow",
+        "com.huawei.health", "com.mi.health", "com.xiaomi.wearable", "com.onepeloton.callisto",
+    )
+
+    /** An installed app's name, or null when it isn't installed (or can't be seen). */
+    fun appLabel(context: Context, pkg: String): String? = runCatching {
+        val pm = context.packageManager
+        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+    }.getOrNull() ?: appName(pkg)?.takeIf { context.packageManager.getLaunchIntentForPackage(pkg) != null }
+
+    /** The workout apps installed here that can be opened, as package to name, for the Settings choice. */
+    fun installedWorkoutApps(context: Context, seen: Collection<String> = emptyList()): List<Pair<String, String>> {
+        val pm = context.packageManager
+        return (KNOWN_WORKOUT_APPS + seen).distinct().mapNotNull { pkg ->
+            if (pm.getLaunchIntentForPackage(pkg) == null) null else pkg to (appLabel(context, pkg) ?: pkg)
+        }.distinctBy { it.second }
+    }
+
     /**
-     * Opens the app that recorded a workout; failing that, Health Connect's
-     * own screen. False when neither could be opened.
+     * Opens the first of [packages] that's installed: the workout app chosen in
+     * Settings, then the app that recorded the workout. Never Health Connect,
+     * which only passes data between apps. False when none could be opened.
      */
-    fun openWorkoutApp(context: Context, pkg: String?): Boolean {
-        val launch = pkg?.let { context.packageManager.getLaunchIntentForPackage(it) }
-        val intents = listOfNotNull(
-            launch,
-            Intent("android.health.connect.action.HEALTH_HOME_SETTINGS"),
-            Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS),
-        )
-        for (i in intents) {
-            val ok = runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
-            if (ok) return true
+    fun openWorkoutApp(context: Context, packages: List<String?>): Boolean {
+        for (pkg in packages.filterNotNull().distinct()) {
+            val launch = context.packageManager.getLaunchIntentForPackage(pkg) ?: continue
+            if (runCatching { context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return true
         }
         return false
     }
