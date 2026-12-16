@@ -189,14 +189,22 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (android.os.Build.FINGERPRINT == "robolectric") return
         if (manual) updateCheckNote = "Checking..."
         viewModelScope.launch {
-            // Whatever an earlier update left behind (an old APK, an unfinished install) is cleared first.
+            // Old APKs an earlier version left are cleared (an install Android is still finishing is left alone).
             withContext(Dispatchers.IO) { com.monsterquest.app.data.UpdateInstaller.cleanUp(getApplication()) }
             val ua = "SideQuest/$installedVersion (${getApplication<Application>().packageName})"
             val found = withContext(Dispatchers.IO) { com.monsterquest.app.data.UpdateChecker.check(installedVersion, ua) }
             when {
-                found == null -> if (manual) updateCheckNote = "You have the latest version ($installedVersion)."
+                found == null -> {
+                    // Up to date: any note about an earlier failed try no longer applies.
+                    com.monsterquest.app.data.UpdateInstaller.clearLastError(getApplication())
+                    if (manual) updateCheckNote = "You have the latest version ($installedVersion)."
+                }
                 !manual && found.version == state.settings.skippedVersion -> {}
                 else -> {
+                    // The last try didn't install: say why, and point to the browser download as a way round it.
+                    com.monsterquest.app.data.UpdateInstaller.lastError(getApplication())?.let { why ->
+                        updateInstallNote = "The last update didn't install ($why). Tap Update to try again, or Download in browser."
+                    }
                     availableUpdate = found
                     if (manual) updateCheckNote = null
                 }

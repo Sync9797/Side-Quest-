@@ -283,6 +283,13 @@ private fun UpdateDialog(vm: GameViewModel, u: com.monsterquest.app.data.Availab
                     Text("Downloading... $pct%", fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                 }
                 vm.updateInstallNote?.let { Text(it, fontSize = 12.sp, color = Gold, modifier = Modifier.padding(top = 8.dp)) }
+                // A way round the in-game installer: the browser downloads the APK and Android's own installer opens it.
+                if (u.apkUrl != null && pct == null) {
+                    androidx.compose.material3.TextButton(
+                        onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u.apkUrl))) } },
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                    ) { Text("Download in browser instead", fontSize = 13.sp) }
+                }
                 val points = com.monsterquest.core.ReleaseNotes.points(u.notes)
                 if (points.isNotEmpty()) {
                     Text("What's new", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))

@@ -39,7 +39,8 @@ object UpdateInstaller {
      */
     fun install(context: Context, apkUrl: String, userAgent: String, progress: (Int) -> Unit): String? {
         val app = context.applicationContext
-        cleanUp(app)
+        cleanUp(app, sessions = true)
+        clearLastError(app)
         val installer = app.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(app.packageName)
@@ -91,18 +92,41 @@ object UpdateInstaller {
 
     /**
      * Clears what earlier updates left: APKs saved in the app's Downloads
-     * folder, and any install this app started that never finished (Android
-     * keeps its data until it's dropped).
+     * folder and, with [sessions] (only right before a new download), any
+     * install this app started that was never handed to Android.
+     *
+     * An install already handed over (committed) is never dropped: Android
+     * closes the game while it replaces it, and if the game opens again before
+     * it's done, dropping it here would cancel the update. That's what made
+     * Update go blank and the prompt come back.
      */
-    fun cleanUp(context: Context) {
+    fun cleanUp(context: Context, sessions: Boolean = false) {
         runCatching {
             val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
             OLD_FILES.forEach { File(dir, it).delete() }
         }
+        if (!sessions) return
         runCatching {
             val installer = context.packageManager.packageInstaller
-            installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
+            installer.mySessions.forEach { info ->
+                val committed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && info.isCommitted
+                if (!committed) runCatching { installer.abandonSession(info.sessionId) }
+            }
         }
+    }
+
+    private const val PREFS = "update_installer"
+
+    /** Why the last in-game update didn't install, if it didn't (shown next time the update is offered). */
+    fun lastError(context: Context): String? =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("error", null)
+
+    fun clearLastError(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("error").apply()
+    }
+
+    internal fun saveError(context: Context, why: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("error", why).apply()
     }
 }
 
@@ -120,6 +144,8 @@ class UpdateReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_FAILURE_ABORTED -> Unit // You said no; tap Update to try again.
             else -> {
                 val why = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "error $status"
+                // Kept, so the update prompt can say why next time (the game may not be on screen now).
+                UpdateInstaller.saveError(context, why)
                 Toast.makeText(context, "The update didn't install: $why", Toast.LENGTH_LONG).show()
             }
         }
