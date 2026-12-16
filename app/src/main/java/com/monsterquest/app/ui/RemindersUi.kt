@@ -57,7 +57,8 @@ fun RemindersSection(vm: GameViewModel, now: Long, foldable: Boolean = false) {
                 adding = true
             }, outlined = true)
         }
-        if (reminders.isEmpty()) {
+        // On Today an empty list is just its heading and + Reminder (Help explains them).
+        if (reminders.isEmpty() && !foldable) {
             Text(
                 "Gentle daily alarms, like \"6:00, make the bed, every day but Saturday\". Mark them done on time for a small reward and a streak.",
                 fontSize = 12.sp,
