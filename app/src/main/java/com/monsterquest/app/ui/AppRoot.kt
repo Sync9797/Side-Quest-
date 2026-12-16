@@ -705,7 +705,7 @@ private fun LeadRow(title: String, subtitle: String, onClick: () -> Unit, art: @
 }
 
 /**
- * A menu icon that answers a tap: the Today scroll unrolls, the Health heart
+ * A menu icon that answers a tap: the Today scroll rolls up from a flat sheet, the Health heart
  * beats twice, the Party paw presses its print down, and the Bag shakes.
  * Quick, then still.
  */
@@ -722,10 +722,12 @@ private fun NavIcon(t: Tab, taps: Int) {
         val tw = { ms: Int -> androidx.compose.animation.core.tween<Float>(ms, easing = androidx.compose.animation.core.FastOutSlowInEasing) }
         when (t) {
             Tab.QUESTS -> {
-                // The scroll unrolls from its top rod, a touch narrow, then opens out.
-                scaleY.snapTo(0.12f); scaleX.snapTo(0.85f)
-                launch { scaleX.animateTo(1f, tw(320)) }
-                scaleY.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 300f))
+                // A flat sheet, hanging long from the top rod, rolls up into the scroll
+                // (quick at first, slowing as the roll fattens), then settles.
+                scaleY.snapTo(1.75f); scaleX.snapTo(0.92f); tilt.snapTo(0f)
+                launch { scaleX.animateTo(1f, tw(380)) }
+                scaleY.animateTo(0.9f, androidx.compose.animation.core.tween(300, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+                scaleY.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 500f))
             }
             Tab.HEALTH -> {
                 // A heartbeat: lub-dub, a pause's breath, lub-dub.

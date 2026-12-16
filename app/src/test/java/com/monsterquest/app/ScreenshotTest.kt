@@ -373,6 +373,15 @@ abstract class ScreenshotBase(private val device: String) {
         rule.onNodeWithTag("sheet_to_map").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         settle()
         check(rule.onAllNodesWithTag("sheet_full").fetchSemanticsNodes().isEmpty())
+        if (phone) {
+            // On a phone the middle sheet has a second page: what's nearby (swipe left, or tap Nearby).
+            rule.onNodeWithTag("page_Nearby", useUnmergedTree = true).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            settle()
+            capture("06k_sheet_nearby", 400)
+            rule.onNodeWithTag("middle_nearby").assertExists()
+            rule.onNodeWithTag("page_Quests", useUnmergedTree = true).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            settle()
+        }
     }
 
     /** A reminder that has rung shows over the map, Done right on it; one for later doesn't. */

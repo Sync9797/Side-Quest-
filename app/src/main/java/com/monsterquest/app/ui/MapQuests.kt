@@ -166,6 +166,8 @@ class TodaySheetState(initial: SheetLevel) {
     var heightPx by mutableStateOf<Float?>(null)
     /** The level the current drag or move started from. */
     var origin by mutableStateOf(initial)
+    /** Set to open the full page on its Nearby tab (from Nearby in the middle sheet). */
+    var openNearby by mutableStateOf(false)
     var dragging = false
         private set
     /** Heights of each level, measured as the sheet rests there (pixels). */
@@ -394,19 +396,22 @@ private fun ProgressStrip(vm: GameViewModel, now: Long, sheet: TodaySheetState, 
 
 /** The quests line and Show all, at the top of the middle sheet. */
 @Composable
-private fun MiddleHeader(left: Int, sheet: TodaySheetState, due: Int = 0) {
+private fun MiddleHeader(left: Int, sheet: TodaySheetState, due: Int = 0, nearbyPage: Boolean = false) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clickable(onClickLabel = "Show the whole Today page") { sheet.up() }
+            .clickable(onClickLabel = if (nearbyPage) "Show everything nearby" else "Show the whole Today page") {
+                if (nearbyPage) sheet.openNearby = true
+                sheet.up()
+            }
             .padding(horizontal = 18.dp)
             .padding(top = 2.dp, bottom = 6.dp),
     ) {
         SheetHandle(sheet, Modifier.align(Alignment.CenterHorizontally))
         Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(leftText(left), style = MaterialTheme.typography.titleLarge)
-                if (due > 0) DueNote(due)
+                Text(if (nearbyPage) "Nearby" else leftText(left), style = MaterialTheme.typography.titleLarge)
+                if (due > 0 && !nearbyPage) DueNote(due)
             }
             Text("Show all ▴", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
         }
@@ -464,6 +469,9 @@ private fun FullToday(vm: GameViewModel, sheet: TodaySheetState, nearby: (@Compo
     val pages = if (useTwoPane()) listOf(TodayPage.TODAY) else TodayPage.values().toList()
     val labels = pages.map { it.label } + if (nearby != null) listOf("Nearby") else emptyList()
     val nearbyTab = if (nearby != null) pages.size else -1
+    LaunchedEffect(sheet.openNearby) {
+        if (sheet.openNearby) { if (nearbyTab >= 0) tab = nearbyTab; sheet.openNearby = false }
+    }
     Column(Modifier.fillMaxSize().testTag("sheet_full")) {
         Column(Modifier.fillMaxWidth().sheetDrag(sheet).padding(horizontal = 16.dp).padding(top = 2.dp, bottom = 4.dp)) {
             SheetHandle(sheet, Modifier.align(Alignment.CenterHorizontally))
@@ -579,8 +587,36 @@ fun TodaySheet(vm: GameViewModel, sheet: TodaySheetState, nearby: (@Composable (
                 }
                 if (drawn(SheetLevel.MIDDLE)) {
                     Column(natural.fade(SheetLevel.MIDDLE)) {
-                        MiddleHeader(lists.forToday.size, sheet, dueCount(vm, now))
-                        TopQuests(vm, now, lists, e, onMore = { sheet.up() }, modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp))
+                        val quests: @Composable (Modifier) -> Unit = { m ->
+                            TopQuests(vm, now, lists, e, onMore = { sheet.up() }, modifier = m.padding(horizontal = 16.dp).padding(bottom = 8.dp))
+                        }
+                        if (nearby == null) {
+                            MiddleHeader(lists.forToday.size, sheet, dueCount(vm, now))
+                            quests(Modifier)
+                        } else {
+                            // Swipe left for what's nearby, right for the quests again.
+                            val pager = androidx.compose.foundation.pager.rememberPagerState(pageCount = { 2 })
+                            val pagerScope = androidx.compose.runtime.rememberCoroutineScope()
+                            var questsH by remember { mutableIntStateOf(0) }
+                            MiddleHeader(lists.forToday.size, sheet, dueCount(vm, now), nearbyPage = pager.currentPage == 1)
+                            PageSwitch(pager.currentPage) { pagerScope.launch { pager.animateScrollToPage(it) } }
+                            androidx.compose.foundation.pager.HorizontalPager(
+                                pager,
+                                verticalAlignment = Alignment.Top,
+                                modifier = Modifier.fillMaxWidth().testTag("middle_pager"),
+                            ) { page ->
+                                if (page == 0) {
+                                    quests(Modifier.onSizeChanged { questsH = it.height })
+                                } else {
+                                    // As tall as the quests (so the sheet stays put), and never cramped.
+                                    val h = with(density) { maxOf(questsH.toFloat(), 300.dp.toPx()).toDp() }
+                                    val pull = remember(sheet) { PullToLower(sheet) }
+                                    Box(Modifier.fillMaxWidth().height(h).padding(horizontal = 16.dp).nestedScroll(pull).testTag("middle_nearby")) {
+                                        NearbyTab(nearby, counts)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 if (drawn(SheetLevel.FULL)) {
@@ -713,5 +749,33 @@ private fun DueReminders(vm: GameViewModel, now: Long) {
                 SmallButton("Done", { vm.completeReminder(r.id) })
             }
         }
+    }
+}
+
+/** Quests · Nearby under the middle sheet's title: which page shows, and a tap to switch. */
+@Composable
+private fun PageSwitch(page: Int, onPick: (Int) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        listOf("Quests", "Nearby").forEachIndexed { i, label ->
+            val on = page == i
+            Text(
+                label,
+                fontSize = 13.sp,
+                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable(onClickLabel = "Show $label") { onPick(i) }
+                    .padding(horizontal = 12.dp, vertical = 5.dp)
+                    .testTag("page_$label"),
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        Text("Swipe ⇆", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
