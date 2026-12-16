@@ -734,8 +734,8 @@ class MapMarker(val glyph: MarkerGlyph, val color: Color, val big: Boolean = fal
 
 /** Draws a [MapMarker]: the boxed pin with a dark outline and a soft shadow, the glyph in white line. */
 @Composable
-private fun MarkerPin(m: MapMarker, modifier: Modifier) {
-    val w = if (m.big) 34.dp else 28.dp
+private fun MarkerPin(m: MapMarker, modifier: Modifier, compact: Boolean = false) {
+    val w = (if (m.big) 34.dp else 28.dp) * (if (compact) 0.78f else 1f)
     Canvas(modifier.size(w, w * (52f / 44f))) {
         // Drawn in the pin's own 44 x 52 grid.
         val u = size.width / 44f
@@ -811,6 +811,8 @@ private fun Modifier.trot(): Modifier = composed {
 fun MapSprites(gm: GameMap, sprites: List<MapSprite>) {
     // Zoomed out (and in the 2-mile view): places turn into pins. Only flips when the zoom crosses the line, not on every camera move.
     val far by remember(gm) { androidx.compose.runtime.derivedStateOf { gm.tick; gm.overview || gm.zoom < GameMap.FAR_ZOOM } }
+    // The 2-mile view: smaller pins, no facility pins, and none drawn over another (bosses and villains first).
+    val over = gm.overview
     Layout(
         content = {
             sprites.forEach { s ->
@@ -822,7 +824,7 @@ fun MapSprites(gm: GameMap, sprites: List<MapSprite>) {
                 ) else Modifier
                 val m = s.marker
                 if (far && m != null) {
-                    MarkerPin(m, Modifier.graphicsLayer { alpha = s.alpha }.then(tap))
+                    MarkerPin(m, Modifier.graphicsLayer { alpha = s.alpha }.then(tap), compact = over)
                 } else {
                     Image(
                         s.image,
@@ -841,16 +843,25 @@ fun MapSprites(gm: GameMap, sprites: List<MapSprite>) {
         val placeables = measurables.map { it.measure(androidx.compose.ui.unit.Constraints()) }
         layout(constraints.maxWidth, constraints.maxHeight) {
             @Suppress("UNUSED_VARIABLE") val t = gm.tick
-            placeables.forEachIndexed { i, p ->
+            val taken = ArrayList<androidx.compose.ui.geometry.Rect>()
+            val order = if (over) sprites.indices.sortedByDescending { sprites[it].marker?.big == true } else sprites.indices.toList()
+            for (i in order) {
+                val p = placeables[i]
                 val s = sprites[i]
+                if (over && s.marker?.glyph == MarkerGlyph.PLUS) continue
                 val (lat, lon) = s.at?.invoke() ?: (s.lat to s.lon)
-                val at = gm.toScreen(lat, lon) ?: return@forEachIndexed
+                val at = gm.toScreen(lat, lon) ?: continue
                 // A pin's point sits on its spot; a picture stands on it.
                 val shape = far && s.marker != null
                 val x = at.x - p.width * (if (shape) 0.5f else s.anchorX)
                 val y = at.y - p.height * (if (shape) 0.96f else s.anchorY)
                 // Off screen: skip.
-                if (x > constraints.maxWidth || y > constraints.maxHeight || x + p.width < 0 || y + p.height < 0) return@forEachIndexed
+                if (x > constraints.maxWidth || y > constraints.maxHeight || x + p.width < 0 || y + p.height < 0) continue
+                if (over && shape) {
+                    val r = androidx.compose.ui.geometry.Rect(x, y, x + p.width, y + p.height).deflate(p.width * 0.08f)
+                    if (taken.any { it.overlaps(r) }) continue
+                    taken += r
+                }
                 p.place(x.toInt(), y.toInt(), zIndex = at.y)
             }
         }
