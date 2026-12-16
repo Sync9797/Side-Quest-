@@ -136,6 +136,8 @@ class MainActivity : ComponentActivity() {
         // Keep the last crash on the phone, to share from Settings.
         com.monsterquest.app.data.CrashLog.install(this, runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?")
         super.onCreate(savedInstanceState)
+        // The game is open: the after-update notification has done its job.
+        runCatching { getSystemService(android.app.NotificationManager::class.java).cancel(com.monsterquest.app.data.UpdateInstaller.REOPEN_NOTIFICATION) }
         val coldStart = savedInstanceState == null
         // Opened from a widget that asked for a screen.
         if (coldStart) intent?.getStringExtra(EXTRA_OPEN)?.let { vm.openTarget = it }

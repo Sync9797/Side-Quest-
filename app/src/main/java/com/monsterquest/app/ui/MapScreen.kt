@@ -415,7 +415,7 @@ fun MapScreen(
                     risen?.let { RisenShrineFx(gameMap, it) }
                     MapSprites(gameMap, sprites)
                 }
-                // The 2-mile view: say where you are and how to get back.
+                // The 3-mile view: say where you are and how to get back.
                 androidx.compose.animation.AnimatedVisibility(
                     gameMap.overview,
                     Modifier.align(Alignment.TopCenter).padding(end = coverRight).padding(top = 12.dp),
@@ -423,7 +423,7 @@ fun MapScreen(
                     exit = androidx.compose.animation.fadeOut(),
                 ) {
                     Text(
-                        "2-mile view · pinch in to go back",
+                        "3-mile view · pinch in to go back",
                         fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = Color.White,
                         modifier = Modifier.background(Color(0xE614161B), RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 7.dp).testTag("map_overview"),
                     )

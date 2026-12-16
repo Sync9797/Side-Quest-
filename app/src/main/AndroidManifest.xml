@@ -123,6 +123,14 @@
         <receiver
             android:name=".data.UpdateReceiver"
             android:exported="false" />
+        <!-- After an in-game update: reopens the game (or shows a tap-to-open notification). -->
+        <receiver
+            android:name=".data.UpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <!-- Game updates: an adventure back, a rare visitor leaving, an egg ready (alarms set when you leave the game). -->
         <receiver
             android:name=".reminders.NudgeReceiver"

@@ -80,6 +80,7 @@ object UpdateInstaller {
                     app, id, Intent(app, UpdateReceiver::class.java),
                     PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 )
+                markStarted(app)
                 session.commit(done.intentSender)
             }
             null
@@ -125,6 +126,21 @@ object UpdateInstaller {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("error").apply()
     }
 
+    /** Notes that an in-game update was just handed to Android, so the game reopens once it's in. */
+    private fun markStarted(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong("started", System.currentTimeMillis()).apply()
+    }
+
+    /** Whether the game updated itself in the last 15 minutes (then clears the mark). */
+    internal fun takeStarted(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val at = prefs.getLong("started", 0L)
+        prefs.edit().remove("started").apply()
+        return at > 0 && System.currentTimeMillis() - at < 15 * 60_000L
+    }
+
+    const val REOPEN_NOTIFICATION = 4711
+
     internal fun saveError(context: Context, why: String) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("error", why).apply()
     }
@@ -149,5 +165,39 @@ class UpdateReceiver : BroadcastReceiver() {
                 Toast.makeText(context, "The update didn't install: $why", Toast.LENGTH_LONG).show()
             }
         }
+    }
+}
+
+/**
+ * The game was just replaced by an update it installed itself. Android closes
+ * the old game and leaves a blank screen, so this opens the new one. Where
+ * Android doesn't let an app open itself from the background, a notification
+ * says it's updated, and tapping it opens the game.
+ */
+class UpdatedReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        if (!UpdateInstaller.takeStarted(context)) return
+        val open = context.packageManager.getLaunchIntentForPackage(context.packageName)
+            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK) ?: return
+        val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
+        runCatching {
+            val nm = context.getSystemService(android.app.NotificationManager::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                nm.createNotificationChannel(android.app.NotificationChannel("game_updated", "Game updated", android.app.NotificationManager.IMPORTANCE_HIGH))
+            }
+            val tap = PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val n = androidx.core.app.NotificationCompat.Builder(context, "game_updated")
+                .setSmallIcon(com.monsterquest.app.R.drawable.ic_stat_focus)
+                .setContentTitle("Side Quest updated" + if (version.isNotEmpty()) " to $version" else "")
+                .setContentText("Tap to open the game.")
+                .setContentIntent(tap)
+                .setAutoCancel(true)
+                .setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH)
+                .build()
+            nm.notify(UpdateInstaller.REOPEN_NOTIFICATION, n)
+        }
+        // Try to open it straight away (the notification is cleared once the game starts).
+        runCatching { context.startActivity(open) }
     }
 }
