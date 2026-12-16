@@ -72,12 +72,16 @@ object CalendarReader {
                 }
                 val eventId = c.getLong(0)
                 val start = c.getLong(2)
+                val allDay = c.getInt(4) == 1
+                // All-day events are stored at midnight UTC: move them to midnight here (see CalendarTimes).
+                fun local(ms: Long) = if (allDay) com.monsterquest.core.CalendarTimes.allDayLocal(ms) else ms
                 out += CalendarEvent(
+                    // The key keeps the stored start, so quests already in the list keep their identity.
                     key = "cal:$eventId:$start",
                     title = c.getString(1) ?: "",
-                    startMs = start,
-                    endMs = c.getLong(3),
-                    allDay = c.getInt(4) == 1,
+                    startMs = local(start),
+                    endMs = local(c.getLong(3)),
+                    allDay = allDay,
                     calendarName = calName,
                 )
             }

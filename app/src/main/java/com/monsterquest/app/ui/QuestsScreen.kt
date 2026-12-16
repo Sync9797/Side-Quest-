@@ -449,8 +449,21 @@ private fun DueSoonBanner(tasks: List<QuestTask>, now: Long) {
     }
 }
 
+/** An all-day event's day: "All day today", "All day tomorrow", or e.g. "All day Sat, Dec 21". */
+private fun allDayText(startMs: Long, now: Long): String {
+    val zone = java.time.ZoneId.systemDefault()
+    val day = java.time.Instant.ofEpochMilli(startMs).atZone(zone).toLocalDate()
+    val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    return when (day) {
+        today -> "All day today"
+        today.plusDays(1) -> "All day tomorrow"
+        else -> "All day " + java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d", java.util.Locale.getDefault()).format(day)
+    }
+}
+
 private fun dueText(task: QuestTask, now: Long): String? {
     val due = task.dueAt ?: return null
+    if (task.allDay) return allDayText(due, now)
     val label = whenText(due)
     return when {
         Planner.isOverdue(task, now) -> "Overdue • was due $label"

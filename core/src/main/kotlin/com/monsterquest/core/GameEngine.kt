@@ -74,6 +74,18 @@ data class CalendarEvent(
     val calendarName: String?,
 )
 
+/**
+ * Android's calendar keeps all-day events at midnight UTC of their date. Read
+ * as a local time that's the evening before west of Greenwich (7 PM on the
+ * 20th for an event on the 21st in New York), so it's moved to midnight of
+ * the same date where you are.
+ */
+object CalendarTimes {
+    fun allDayLocal(utcMs: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Long =
+        java.time.Instant.ofEpochMilli(utcMs).atZone(java.time.ZoneOffset.UTC).toLocalDate()
+            .atStartOfDay(zone).toInstant().toEpochMilli()
+}
+
 object GameEngine {
 
     /** The starters: #1 Voltfawn, #4 Cindrake, #7 Drizzlet, #10 Mosscub. */
@@ -484,6 +496,7 @@ object GameEngine {
                 startMs = it.startMs,
                 endMs = it.endMs,
                 calendarName = it.calendarName,
+                allDay = it.allDay,
                 priority = priorities[it.key] ?: Priority.NORMAL,
             )
         }

@@ -204,6 +204,8 @@ data class QuestTask(
     val startMs: Long? = null,
     val endMs: Long? = null,
     val calendarName: String? = null,
+    /** A calendar event that lasts all day (shown as "All day", not a start time). */
+    val allDay: Boolean = false,
     val completedAtMs: Long? = null,
     /** When a manual quest was added (calendar quests use [startMs]). */
     val createdAtMs: Long? = null,
