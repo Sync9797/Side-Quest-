@@ -65,6 +65,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import kotlinx.coroutines.launch
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import kotlinx.coroutines.coroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -705,7 +707,7 @@ private fun LeadRow(title: String, subtitle: String, onClick: () -> Unit, art: @
 }
 
 /**
- * A menu icon that answers a tap: the Today scroll rolls up from a flat sheet, the Health heart
+ * A menu icon that answers a tap: the Today scroll unrolls from its top rod, the Health heart
  * beats twice, the Party paw presses its print down, and the Bag shakes.
  * Quick, then still.
  */
@@ -717,17 +719,18 @@ private fun NavIcon(t: Tab, taps: Int) {
     val lift = remember { androidx.compose.animation.core.Animatable(0f) }
     val shift = remember { androidx.compose.animation.core.Animatable(0f) }
     val fade = remember { androidx.compose.animation.core.Animatable(1f) }
+    /** How much of the icon shows, from the top (the scroll unrolling). */
+    val reveal = remember { androidx.compose.animation.core.Animatable(1f) }
     LaunchedEffect(taps) {
         if (taps == 0) return@LaunchedEffect
         val tw = { ms: Int -> androidx.compose.animation.core.tween<Float>(ms, easing = androidx.compose.animation.core.FastOutSlowInEasing) }
         when (t) {
             Tab.QUESTS -> {
-                // A flat sheet, hanging long from the top rod, rolls up into the scroll
-                // (quick at first, slowing as the roll fattens), then settles.
-                scaleY.snapTo(1.75f); scaleX.snapTo(0.92f); tilt.snapTo(0f)
-                launch { scaleX.animateTo(1f, tw(380)) }
-                scaleY.animateTo(0.9f, androidx.compose.animation.core.tween(300, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
-                scaleY.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 500f))
+                // The scroll unrolls: drawn in from the top rod down, never stretched,
+                // dropping a touch as it opens, then settling.
+                reveal.snapTo(0.18f); lift.snapTo(-2f)
+                launch { lift.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 500f)) }
+                reveal.animateTo(1f, tw(360))
             }
             Tab.HEALTH -> {
                 // A heartbeat: lub-dub, a pause's breath, lub-dub.
@@ -766,7 +769,10 @@ private fun NavIcon(t: Tab, taps: Int) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     GIcon(
         t.icon,
-        Modifier.size(24.dp).graphicsLayer {
+        Modifier.size(24.dp).drawWithContent {
+            if (reveal.value >= 1f) drawContent()
+            else clipRect(bottom = size.height * reveal.value) { this@drawWithContent.drawContent() }
+        }.graphicsLayer {
             this.scaleX = scaleX.value; this.scaleY = scaleY.value
             rotationZ = tilt.value
             translationY = with(density) { lift.value.dp.toPx() }
