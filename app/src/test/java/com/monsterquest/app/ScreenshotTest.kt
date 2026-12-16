@@ -388,7 +388,7 @@ abstract class ScreenshotBase(private val device: String) {
         shot("06j_due_reminder") { AppRoot(v, Tab.MAP) }
         rule.onNodeWithTag("due_reminders").assertExists()
         rule.onNodeWithText("Make bed").assertExists()
-        rule.onNodeWithTag("due_note").assertExists()
+        rule.onNodeWithTag("due_note", useUnmergedTree = true).assertExists()
         val id = v.state.reminders.first { it.title == "Make bed" }.id
         rule.onNodeWithTag("due_reminder_$id").assertExists()
         rule.onAllNodesWithText("Done")[0].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
