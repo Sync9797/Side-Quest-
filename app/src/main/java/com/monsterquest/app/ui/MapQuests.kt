@@ -410,8 +410,13 @@ private fun MiddleHeader(left: Int, sheet: TodaySheetState, due: Int = 0, nearby
         SheetHandle(sheet, Modifier.align(Alignment.CenterHorizontally))
         Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(if (nearbyPage) "Nearby" else leftText(left), style = MaterialTheme.typography.titleLarge)
-                if (due > 0 && !nearbyPage) DueNote(due)
+                // The title cross-fades as you swipe between the quests and Nearby.
+                androidx.compose.animation.Crossfade(nearbyPage, animationSpec = androidx.compose.animation.core.tween(220), label = "title") { near ->
+                    Column {
+                        Text(if (near) "Nearby" else leftText(left), style = MaterialTheme.typography.titleLarge)
+                        if (due > 0 && !near) DueNote(due)
+                    }
+                }
             }
             Text("Show all ▴", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
         }
@@ -599,19 +604,22 @@ fun TodaySheet(vm: GameViewModel, sheet: TodaySheetState, nearby: (@Composable (
                             val pagerScope = androidx.compose.runtime.rememberCoroutineScope()
                             var questsH by remember { mutableIntStateOf(0) }
                             MiddleHeader(lists.forToday.size, sheet, dueCount(vm, now), nearbyPage = pager.currentPage == 1)
-                            PageSwitch(pager.currentPage) { pagerScope.launch { pager.animateScrollToPage(it) } }
+                            PageSwitch(pager.currentPage) { pagerScope.launch { pager.animateScrollToPage(1 - pager.currentPage) } }
                             androidx.compose.foundation.pager.HorizontalPager(
                                 pager,
                                 verticalAlignment = Alignment.Top,
                                 modifier = Modifier.fillMaxWidth().testTag("middle_pager"),
                             ) { page ->
+                                // Each page fades as it slides away and in as it arrives.
+                                val away = kotlin.math.abs((pager.currentPage - page) + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
+                                val faded = Modifier.graphicsLayer { alpha = 1f - away }
                                 if (page == 0) {
-                                    quests(Modifier.onSizeChanged { questsH = it.height })
+                                    quests(faded.onSizeChanged { questsH = it.height })
                                 } else {
                                     // As tall as the quests (so the sheet stays put), and never cramped.
                                     val h = with(density) { maxOf(questsH.toFloat(), 300.dp.toPx()).toDp() }
                                     val pull = remember(sheet) { PullToLower(sheet) }
-                                    Box(Modifier.fillMaxWidth().height(h).padding(horizontal = 16.dp).nestedScroll(pull).testTag("middle_nearby")) {
+                                    Box(faded.fillMaxWidth().height(h).padding(horizontal = 16.dp).nestedScroll(pull).testTag("middle_nearby")) {
                                         NearbyTab(nearby, counts)
                                     }
                                 }
@@ -752,30 +760,36 @@ private fun DueReminders(vm: GameViewModel, now: Long) {
     }
 }
 
-/** Quests · Nearby under the middle sheet's title: which page shows, and a tap to switch. */
+/** Under the middle sheet's title: two dots for the two pages, and the swipe hint (a tap flips the page too). */
 @Composable
-private fun PageSwitch(page: Int, onPick: (Int) -> Unit) {
+private fun PageSwitch(page: Int, onFlip: () -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        listOf("Quests", "Nearby").forEachIndexed { i, label ->
+        repeat(2) { i ->
             val on = page == i
-            Text(
-                label,
-                fontSize = 13.sp,
-                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
+            val w by androidx.compose.animation.core.animateDpAsState(if (on) 18.dp else 6.dp, label = "dot")
+            Box(
+                Modifier
+                    .padding(end = 5.dp)
+                    .width(w)
+                    .height(6.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
-                    .clickable(onClickLabel = "Show $label") { onPick(i) }
-                    .padding(horizontal = 12.dp, vertical = 5.dp)
-                    .testTag("page_$label"),
+                    .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
             )
         }
         Spacer(Modifier.weight(1f))
-        Text("Swipe ⇆", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            if (page == 0) "Swipe for Nearby ⇆" else "Swipe for quests ⇆",
+            fontSize = 12.sp,
+            color = muted,
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClickLabel = if (page == 0) "Show what's nearby" else "Show the quests", onClick = onFlip)
+                .padding(horizontal = 6.dp, vertical = 4.dp)
+                .testTag("page_switch"),
+        )
     }
 }

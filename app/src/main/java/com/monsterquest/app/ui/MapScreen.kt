@@ -1214,7 +1214,7 @@ private fun NearbyList(
     }
 
     LazyColumn(Modifier.fillMaxSize().padding(end = 12.dp)) {
-        item { SectionTitle("Nearby") }
+        // No heading of its own: the tab or the sheet's title already says Nearby.
         if (entries.none { it.dist <= MAX_NEARBY_M }) {
             item { Text("Nothing found nearby yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
