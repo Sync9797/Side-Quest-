@@ -471,11 +471,22 @@ private fun AppScreens(vm: GameViewModel, initialTab: Tab, initialSettings: Bool
                     xpFraction = state.hero.xp.toFloat() / com.monsterquest.core.heroXpForNext(state.hero.level).coerceAtLeast(1),
                     torchCap = com.monsterquest.core.Torches.cap(state),
                 )
-                if (settingsOpen) {
+                // Pages fade into each other, so leaving the map doesn't flash.
+                val page: Tab? = if (settingsOpen) null else tab.navParent()
+                androidx.compose.animation.Crossfade(
+                    targetState = page,
+                    animationSpec = androidx.compose.animation.core.tween(240),
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.background),
+                    label = "page",
+                ) { shown ->
+                // While a page fades out, it keeps showing what it showed.
+                val pt = if (shown != null && tab.navParent() == shown) tab else shown ?: tab
+                if (shown == null) {
                     SettingsScreen(vm) { settingsOpen = false }
-                } else when (tab) {
+                } else when (pt) {
                     Tab.HEALTH -> HealthPage(vm)
-                    Tab.QUESTS, Tab.MAP -> TodayScreen(vm, openOnMap = tab == Tab.MAP)
+                    Tab.QUESTS, Tab.MAP -> TodayScreen(vm, openOnMap = pt == Tab.MAP)
                     Tab.HERO -> Column(Modifier.fillMaxSize()) {
                         BackRow("Party", { tab = Tab.MONSTERS }, Modifier.padding(horizontal = 8.dp))
                         Box(Modifier.weight(1f)) { HeroScreen(vm) }
@@ -487,12 +498,13 @@ private fun AppScreens(vm: GameViewModel, initialTab: Tab, initialSettings: Bool
                     Tab.BAG, Tab.STORE -> Column(Modifier.fillMaxSize()) {
                         SegmentedTabs(
                             listOf("Items", "Store"),
-                            if (tab == Tab.STORE) 1 else 0,
+                            if (pt == Tab.STORE) 1 else 0,
                             { tab = if (it == 1) Tab.STORE else Tab.BAG },
                             Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                         )
-                        Box(Modifier.weight(1f)) { if (tab == Tab.STORE) StoreScreen(vm) else BagScreen(vm) }
+                        Box(Modifier.weight(1f)) { if (pt == Tab.STORE) StoreScreen(vm) else BagScreen(vm) }
                     }
+                }
                 }
             }
         }

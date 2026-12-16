@@ -35,14 +35,35 @@ data class WorkoutSession(
     val source: String? = null,
     /** Its own name, if the app gave it one. */
     val title: String? = null,
+    /** The recording app's package, to open it from the Health page. */
+    val sourcePackage: String? = null,
+    /** Energy burned, when the app saved it (and the game may read it). */
+    val calories: Int? = null,
+    /** Distance covered in metres, for rides, runs, walks and swims. */
+    val distanceMeters: Double? = null,
 ) {
     val durationMinutes: Int get() = ((endMs - startMs) / 60_000L).toInt().coerceAtLeast(0)
     /** Average heart rate over the minutes a watch recorded one. */
     val averageBpm: Int? get() = minutes.mapNotNull { it.bpm }.takeIf { it.isNotEmpty() }?.average()?.roundToInt()
+    /** Highest minute's heart rate. */
+    val maxBpm: Int? get() = minutes.mapNotNull { it.bpm }.maxOrNull()
 }
 
+/** A week of workouts added up: time, how many, the average heart rate over all of them, and calories and distance where known. */
+data class WorkoutTotals(val minutes: Int, val count: Int, val averageBpm: Int?, val calories: Int?, val distanceMeters: Double?)
+
 /** This week's workouts (Monday on, newest first), their total time, and the latest one of all. */
-data class WorkoutWeek(val sessions: List<WorkoutSession>, val totalMinutes: Int, val last: WorkoutSession?)
+data class WorkoutWeek(val sessions: List<WorkoutSession>, val totalMinutes: Int, val last: WorkoutSession?) {
+    val totals: WorkoutTotals get() {
+        val beats = sessions.flatMap { s -> s.minutes.mapNotNull { it.bpm } }
+        return WorkoutTotals(
+            totalMinutes, sessions.size,
+            beats.takeIf { it.isNotEmpty() }?.average()?.roundToInt(),
+            sessions.mapNotNull { it.calories }.takeIf { it.isNotEmpty() }?.sum(),
+            sessions.mapNotNull { it.distanceMeters }.takeIf { it.isNotEmpty() }?.sum(),
+        )
+    }
+}
 
 /** Heart rates where each effort starts. */
 data class HeartZones(val light: Int, val moderate: Int, val vigorous: Int, val max: Int)
@@ -69,6 +90,12 @@ object Workouts {
         val done = sessions.filter { it.endMs <= nowMs }.distinctBy { it.id }.sortedByDescending { it.endMs }
         val week = done.filter { it.endMs >= monday }
         return WorkoutWeek(week, week.sumOf { it.durationMinutes }, done.firstOrNull())
+    }
+
+    /** Minutes spent at each effort (only minutes with a heart rate), from easiest to hardest. */
+    fun zoneMinutes(w: WorkoutSession, z: HeartZones): Map<Effort, Int> {
+        val counts = w.minutes.mapNotNull { it.bpm }.groupingBy { effort(it, z) }.eachCount()
+        return Effort.entries.associateWith { counts[it] ?: 0 }
     }
 
     const val DAILY_CAP = 15_000

@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -758,6 +759,7 @@ private fun WorkoutsSection(vm: GameViewModel, nowMs: Long) {
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.padding(top = 6.dp).testTag("workouts_week"),
                 )
+                WorkoutStats(week.totals)
                 week.sessions.take(7).forEach { WorkoutLine(it, zones) }
                 if (n > 7) Text("+ ${n - 7} more", fontSize = 12.sp, color = muted, modifier = Modifier.padding(top = 4.dp))
             } else {
@@ -773,6 +775,12 @@ private fun WorkoutsSection(vm: GameViewModel, nowMs: Long) {
                     )
                 }
             }
+            if (!vm.workoutExtrasAllowed) {
+                TextButton(
+                    { permission.launch(com.monsterquest.app.data.HealthSteps.workoutPermissions) },
+                    Modifier.padding(top = 2.dp).testTag("workouts_extras"),
+                ) { Text("Add calories and distance") }
+            }
             if (!vm.state.settings.countWorkouts) {
                 Text(
                     "Turn on Workouts count as steps in Settings and they open chests, warm eggs and walk the trail too.",
@@ -783,7 +791,48 @@ private fun WorkoutsSection(vm: GameViewModel, nowMs: Long) {
     }
 }
 
-/** One workout: what and how long, then when, its heart rate and effort, and which app recorded it. */
+/** The week added up: time, workouts, average heart rate and calories (when known). */
+@Composable
+private fun WorkoutStats(t: com.monsterquest.core.WorkoutTotals) {
+    val stats = listOfNotNull(
+        minutesText(t.minutes) to "Time",
+        "${t.count}" to if (t.count == 1) "Workout" else "Workouts",
+        t.averageBpm?.let { "$it" to "Avg bpm" },
+        t.calories?.let { "%,d".format(it) to "kcal" } ?: t.distanceMeters?.let { distanceText(it) to "Distance" },
+    )
+    Row(
+        Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)).padding(vertical = 10.dp)
+            .testTag("workout_stats"),
+    ) {
+        stats.forEach { (value, label) ->
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(value, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1)
+                Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+        }
+    }
+}
+
+private fun effortColor(e: com.monsterquest.core.Effort?, muted: Color): Color = when (e) {
+    com.monsterquest.core.Effort.VIGOROUS -> Color(0xFFEF6F6C)
+    com.monsterquest.core.Effort.MODERATE -> Color(0xFFE9B44C)
+    com.monsterquest.core.Effort.LIGHT -> Color(0xFF6FD3A0)
+    else -> muted
+}
+
+/** Miles where people use them, kilometres elsewhere. */
+private fun distanceText(m: Double): String {
+    val miles = java.util.Locale.getDefault().country in setOf("US", "GB", "LR", "MM")
+    return if (miles) "%.1f mi".format(m / 1609.344) else "%.1f km".format(m / 1000)
+}
+
+/**
+ * One workout: what and how long, then when, its heart rate and effort, and
+ * which app recorded it. Tap it for the details: top heart rate, distance and
+ * calories, time in each effort zone, what it's worth in the game, and a
+ * button to open the app that recorded it.
+ */
 @Composable
 private fun WorkoutLine(w: com.monsterquest.core.WorkoutSession, zones: com.monsterquest.core.HeartZones) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -791,26 +840,67 @@ private fun WorkoutLine(w: com.monsterquest.core.WorkoutSession, zones: com.mons
     val effort = w.averageBpm?.let { com.monsterquest.core.Workouts.effort(it, zones) }
     val whenText = java.time.format.DateTimeFormatter.ofPattern("EEE h:mm a", java.util.Locale.getDefault())
         .format(Instant.ofEpochMilli(w.startMs).atZone(ZoneId.systemDefault()))
-    val effortColor = when (effort) {
-        com.monsterquest.core.Effort.VIGOROUS -> Color(0xFFEF6F6C)
-        com.monsterquest.core.Effort.MODERATE -> Color(0xFFE9B44C)
-        com.monsterquest.core.Effort.LIGHT -> Color(0xFF6FD3A0)
-        else -> muted
-    }
-    Row(Modifier.fillMaxWidth().padding(top = 10.dp).testTag("workout_${w.id}"), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(10.dp).clip(CircleShape).background(effortColor))
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text("$name · ${minutesText(w.durationMinutes)}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            Text(
-                listOfNotNull(
-                    whenText,
-                    w.averageBpm?.let { "avg $it bpm" },
-                    effort?.takeIf { it != com.monsterquest.core.Effort.REST }?.label,
-                    w.source,
-                ).joinToString(" · "),
-                fontSize = 12.sp, color = muted,
-            )
+    var open by androidx.compose.runtime.saveable.rememberSaveable(w.id) { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Column(
+        Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(12.dp))
+            .then(if (open) Modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)) else Modifier)
+            .clickable { open = !open }
+            .padding(horizontal = 6.dp, vertical = 4.dp)
+            .animateContentSize()
+            .testTag("workout_${w.id}"),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(effortColor(effort, muted)))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("$name · ${minutesText(w.durationMinutes)}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(
+                    listOfNotNull(
+                        whenText,
+                        w.averageBpm?.let { "avg $it bpm" },
+                        effort?.takeIf { it != com.monsterquest.core.Effort.REST }?.label,
+                        w.source,
+                    ).joinToString(" · "),
+                    fontSize = 12.sp, color = muted,
+                )
+            }
+            Text(if (open) "▴" else "▾", color = muted, fontSize = 14.sp)
+        }
+        if (open) {
+            Column(Modifier.padding(start = 22.dp, top = 8.dp, bottom = 4.dp).testTag("workout_detail_${w.id}")) {
+                val facts = listOfNotNull(
+                    w.maxBpm?.let { "Max $it bpm" },
+                    w.distanceMeters?.let { distanceText(it) },
+                    w.calories?.let { "${"%,d".format(it)} kcal" },
+                )
+                if (facts.isNotEmpty()) Text(facts.joinToString(" · "), fontSize = 13.sp)
+                val zm = com.monsterquest.core.Workouts.zoneMinutes(w, zones)
+                val timed = zm.values.sum()
+                if (timed > 0) {
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).testTag("workout_zones")) {
+                        zm.forEach { (e, m) -> if (m > 0) Box(Modifier.weight(m.toFloat()).fillMaxHeight().background(effortColor(e, muted.copy(alpha = 0.5f)))) }
+                    }
+                    Text(
+                        zm.entries.reversed().filter { it.value > 0 }.joinToString(" · ") { "${it.key.label} ${minutesText(it.value)}" },
+                        fontSize = 12.sp, color = muted, modifier = Modifier.padding(top = 4.dp),
+                    )
+                } else {
+                    Text("No heart rate for this one, so it counts by its kind.", fontSize = 12.sp, color = muted)
+                }
+                val steps = com.monsterquest.core.Workouts.extraSteps(w, zones)
+                if (steps > 0) {
+                    Text(
+                        "Worth ${"%,d".format(steps)} steps in the game",
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+                SmallButton(
+                    w.source?.let { "Open in $it" } ?: "Open Health Connect",
+                    { com.monsterquest.app.data.HealthSteps.openWorkoutApp(context, w.sourcePackage) },
+                    Modifier.fillMaxWidth().padding(top = 8.dp).testTag("workout_open_${w.id}"),
+                )
+            }
         }
     }
 }

@@ -89,4 +89,22 @@ class WorkoutsTest {
         assertTrue(quiet.sessions.isEmpty())
         assertEquals("old", quiet.last?.id)
     }
+
+    @Test fun weekTotalsAndZones() {
+        val now = 1_750_000_000_000L
+        fun w(id: String, bpm: List<Int?>, kcal: Int?, km: Double?) =
+            WorkoutSession(id, now - 3_600_000L - bpm.size * 60_000L, now - 3_600_000L, WorkoutKind.RUN, bpm.map { WorkoutMinute(it) },
+                calories = kcal, distanceMeters = km?.times(1000))
+        val week = Workouts.week(listOf(w("a", listOf(100, 120, 170), 300, 5.0), w("b", listOf(null, 130), null, null)), now, java.time.ZoneOffset.UTC)
+        val t = week.totals
+        assertEquals(2, t.count)
+        assertEquals(130, t.averageBpm) // (100+120+170+130)/4
+        assertEquals(300, t.calories)
+        assertEquals(5000.0, t.distanceMeters)
+        val z = HeartZones(light = 95, moderate = 120, vigorous = 150, max = 190)
+        val zm = Workouts.zoneMinutes(week.sessions.first { it.id == "a" }, z)
+        assertEquals(mapOf(Effort.REST to 0, Effort.LIGHT to 1, Effort.MODERATE to 1, Effort.VIGOROUS to 1), zm)
+        assertEquals(170, week.sessions.first { it.id == "a" }.maxBpm)
+        assertEquals(null, Workouts.week(emptyList(), now).totals.calories)
+    }
 }

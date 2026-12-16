@@ -147,7 +147,46 @@ object HealthSteps {
         HealthPermission.getReadPermission(androidx.health.connect.client.records.HeartRateRecord::class),
         HealthPermission.getReadPermission(androidx.health.connect.client.records.RestingHeartRateRecord::class),
         HealthPermission.getReadPermission(StepsRecord::class),
+        HealthPermission.getReadPermission(androidx.health.connect.client.records.TotalCaloriesBurnedRecord::class),
+        HealthPermission.getReadPermission(androidx.health.connect.client.records.ActiveCaloriesBurnedRecord::class),
+        HealthPermission.getReadPermission(androidx.health.connect.client.records.DistanceRecord::class),
     )
+
+    /** Whether every workout permission is granted (older grants lack calories and distance). */
+    suspend fun workoutExtrasAllowed(context: Context): Boolean = runCatching {
+        HealthConnectClient.getOrCreate(context).permissionController.getGrantedPermissions().containsAll(workoutPermissions)
+    }.getOrDefault(false)
+
+    /**
+     * Opens the app that recorded a workout; failing that, Health Connect's
+     * own screen. False when neither could be opened.
+     */
+    fun openWorkoutApp(context: Context, pkg: String?): Boolean {
+        val launch = pkg?.let { context.packageManager.getLaunchIntentForPackage(it) }
+        val intents = listOfNotNull(
+            launch,
+            Intent("android.health.connect.action.HEALTH_HOME_SETTINGS"),
+            Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS),
+        )
+        for (i in intents) {
+            val ok = runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+            if (ok) return true
+        }
+        return false
+    }
+
+    /** Sums a record type over [a, b] from one app only, counting the part of each record that falls inside. */
+    private suspend fun <T : androidx.health.connect.client.records.IntervalRecord> sumFrom(
+        client: HealthConnectClient, type: kotlin.reflect.KClass<T>, a: Instant, b: Instant, pkg: String, value: (T) -> Double,
+    ): Double? = runCatching {
+        val recs = client.readRecords(ReadRecordsRequest(type, TimeRangeFilter.between(a, b), dataOriginFilter = setOf(DataOrigin(pkg)))).records
+        if (recs.isEmpty()) return@runCatching null
+        recs.sumOf { r ->
+            val span = (r.endTime.toEpochMilli() - r.startTime.toEpochMilli()).coerceAtLeast(1)
+            val inside = (minOf(b.toEpochMilli(), r.endTime.toEpochMilli()) - maxOf(a.toEpochMilli(), r.startTime.toEpochMilli())).coerceAtLeast(0)
+            value(r) * inside / span
+        }
+    }.getOrNull()
 
     /** Whether the game may read workouts; null when Health Connect isn't available at all. */
     suspend fun workoutsAllowed(context: Context): Boolean? = runCatching {
@@ -209,6 +248,10 @@ object HealthSteps {
                     }
                 }
             }
+            val pkg = w.metadata.dataOrigin.packageName
+            val kcal = sumFrom(client, androidx.health.connect.client.records.TotalCaloriesBurnedRecord::class, w.startTime, w.endTime, pkg) { it.energy.inKilocalories }
+                ?: sumFrom(client, androidx.health.connect.client.records.ActiveCaloriesBurnedRecord::class, w.startTime, w.endTime, pkg) { it.energy.inKilocalories }
+            val meters = sumFrom(client, androidx.health.connect.client.records.DistanceRecord::class, w.startTime, w.endTime, pkg) { it.distance.inMeters }
             com.monsterquest.core.WorkoutSession(
                 id = w.metadata.id,
                 startMs = start,
@@ -217,6 +260,9 @@ object HealthSteps {
                 minutes = List(mins) { i -> com.monsterquest.core.WorkoutMinute(beats[i].takeIf { it.isNotEmpty() }?.average()?.toInt(), steps[i].toInt()) },
                 source = appName(w.metadata.dataOrigin.packageName),
                 title = w.title?.takeIf { it.isNotBlank() },
+                sourcePackage = pkg,
+                calories = kcal?.takeIf { it >= 1 }?.toInt(),
+                distanceMeters = meters?.takeIf { it >= 10 },
             )
         }
     }.getOrNull()

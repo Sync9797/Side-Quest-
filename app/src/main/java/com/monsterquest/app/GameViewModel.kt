@@ -928,6 +928,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The last month's workouts from Health Connect, for the Health page (newest first there). */
     var workouts by mutableStateOf<List<com.monsterquest.core.WorkoutSession>>(emptyList())
+    /** Whether calories and distance may be read too (granted along with workouts since 3.75). */
+    var workoutExtrasAllowed by mutableStateOf(true)
         private set
     private var workoutsPinned = false
 
@@ -950,6 +952,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             workoutsAllowed = HealthSteps.workoutsAllowed(app)
             if (workoutsAllowed != true) return@launch
             restingHeartRate = HealthSteps.restingHeartRate(app)
+            workoutExtrasAllowed = HealthSteps.workoutExtrasAllowed(app)
             val sessions = HealthSteps.recentWorkouts(app, days = 30) ?: return@launch
             workouts = sessions
             if (!state.settings.countWorkouts) return@launch

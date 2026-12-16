@@ -31,6 +31,9 @@
     <uses-permission android:name="android.permission.health.READ_EXERCISE" />
     <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
     <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_TOTAL_CALORIES_BURNED" />
+    <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
+    <uses-permission android:name="android.permission.health.READ_DISTANCE" />
 
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
@@ -38,6 +41,19 @@
         <package android:name="com.sidequest.widgetmaker" />
         <!-- "Walk here": open walking directions in the phone's map app. -->
         <package android:name="com.google.android.apps.maps" />
+        <!-- Health page: a workout opens the app that recorded it. -->
+        <package android:name="com.whoop.android" />
+        <package android:name="com.google.android.apps.fitness" />
+        <package android:name="com.sec.android.app.shealth" />
+        <package android:name="com.fitbit.FitbitMobile" />
+        <package android:name="com.garmin.android.apps.connectmobile" />
+        <package android:name="com.strava" />
+        <package android:name="com.ouraring.oura" />
+        <package android:name="fi.polar.polarflow" />
+        <package android:name="com.huawei.health" />
+        <package android:name="com.mi.health" />
+        <package android:name="com.xiaomi.wearable" />
+        <package android:name="com.onepeloton.callisto" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="geo" />
