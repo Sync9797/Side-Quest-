@@ -926,14 +926,33 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     var restingHeartRate by mutableStateOf<Int?>(null)
         private set
 
-    /** Reads the last week's workouts from Health Connect and counts any new ones as steps. */
+    /** The last month's workouts from Health Connect, for the Health page (newest first there). */
+    var workouts by mutableStateOf<List<com.monsterquest.core.WorkoutSession>>(emptyList())
+        private set
+    private var workoutsPinned = false
+
+    /** Shows these workouts as if Health Connect had them (screenshots and tests). */
+    fun debugSetWorkouts(list: List<com.monsterquest.core.WorkoutSession>) {
+        workoutsPinned = true
+        workoutsAllowed = true
+        workouts = list
+    }
+
+    /**
+     * Reads the last month's workouts from Health Connect (WHOOP, a watch or a
+     * fitness app writes them there) for the Health page, and counts any new
+     * ones from the last week as steps.
+     */
     fun refreshWorkouts() {
+        if (workoutsPinned) return
         viewModelScope.launch {
             val app = getApplication<android.app.Application>()
             workoutsAllowed = HealthSteps.workoutsAllowed(app)
-            if (workoutsAllowed != true || !state.settings.countWorkouts) return@launch
+            if (workoutsAllowed != true) return@launch
             restingHeartRate = HealthSteps.restingHeartRate(app)
-            val sessions = HealthSteps.recentWorkouts(app) ?: return@launch
+            val sessions = HealthSteps.recentWorkouts(app, days = 30) ?: return@launch
+            workouts = sessions
+            if (!state.settings.countWorkouts) return@launch
             val u = com.monsterquest.core.Workouts.credit(state, sessions, restingHeartRate, System.currentTimeMillis())
             if (u.state != state) set(u.state)
             if (u.message.isNotEmpty()) message = u.message

@@ -72,4 +72,21 @@ class WorkoutsTest {
         // Switched off: nothing.
         assertEquals(0, Workouts.credit(GameState(settings = Settings(countWorkouts = false)), big, null, now, zone).state.stats.totalSteps)
     }
+
+    @Test fun theWeeksWorkoutsAndTheLastOne() {
+        // 2026-11-28 is a Saturday: the week began on Monday the 23rd.
+        val ride = session("ride", WorkoutKind.CYCLE, 45, 140, endH = 18)
+        val monday = WorkoutSession("mon", ms(7) - 5 * 86_400_000L, ms(8) - 5 * 86_400_000L, WorkoutKind.RUN, List(60) { WorkoutMinute(null) })
+        val lastWeek = WorkoutSession("old", ms(8) - 7 * 86_400_000L, ms(9) - 7 * 86_400_000L, WorkoutKind.SWIM, List(60) { WorkoutMinute(120) })
+        val w = Workouts.week(listOf(lastWeek, monday, ride, ride), now, zone)
+        assertEquals(listOf("ride", "mon"), w.sessions.map { it.id })
+        assertEquals(105, w.totalMinutes)
+        assertEquals("ride", w.last?.id)
+        assertEquals(140, ride.averageBpm)
+        assertEquals(null, monday.averageBpm)
+        // Nothing yet this week: still the last one.
+        val quiet = Workouts.week(listOf(lastWeek), now, zone)
+        assertTrue(quiet.sessions.isEmpty())
+        assertEquals("old", quiet.last?.id)
+    }
 }

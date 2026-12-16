@@ -681,6 +681,7 @@ fun HealthPage(vm: GameViewModel, onBack: (() -> Unit)? = null) {
     var now by remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         vm.refreshHourlySteps()
+        vm.refreshWorkouts()
         while (true) {
             kotlinx.coroutines.delay(30_000)
             now = System.currentTimeMillis()
@@ -704,6 +705,8 @@ fun HealthPage(vm: GameViewModel, onBack: (() -> Unit)? = null) {
         Spacer(Modifier.height(10.dp))
         GameCard { StepsSection(vm, today, steps, now) }
         Spacer(Modifier.height(10.dp))
+        GameCard(Modifier.testTag("workouts_card")) { WorkoutsSection(vm, now) }
+        Spacer(Modifier.height(10.dp))
         GameCard { WaterSection(vm, glasses) }
         Spacer(Modifier.height(10.dp))
         GameCard { SleepSection(vm, today) }
@@ -711,3 +714,109 @@ fun HealthPage(vm: GameViewModel, onBack: (() -> Unit)? = null) {
     }
 }
 
+
+/**
+ * This week's workouts from Health Connect: how many and for how long, then
+ * each one (newest first). With none yet this week, the last one. WHOOP, a
+ * watch or a fitness app writes them to Health Connect; the game reads them.
+ */
+@Composable
+private fun WorkoutsSection(vm: GameViewModel, nowMs: Long) {
+    val permission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.health.connect.client.PermissionController.createRequestPermissionResultContract(),
+    ) { vm.refreshWorkouts() }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        GIcon(GameIcon.HEART, Modifier.size(20.dp), Color(0xFFEF6F6C))
+        Spacer(Modifier.width(8.dp))
+        Text("Workouts", fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+        if (vm.workoutsAllowed == true) Text("This week", fontSize = 12.sp, color = muted)
+    }
+    when (vm.workoutsAllowed) {
+        null -> Text(
+            "Workouts come from Health Connect, which isn't available on this phone.",
+            fontSize = 13.sp, color = muted, modifier = Modifier.padding(top = 6.dp),
+        )
+        false -> {
+            Text(
+                "See your rides, runs and gym sessions here. WHOOP, your watch or a fitness app saves them to Health Connect, and the game reads them from there.",
+                fontSize = 13.sp, color = muted, modifier = Modifier.padding(top = 6.dp),
+            )
+            SmallButton(
+                "Allow workouts",
+                { permission.launch(com.monsterquest.app.data.HealthSteps.workoutPermissions) },
+                Modifier.fillMaxWidth().padding(top = 8.dp).testTag("workouts_allow"),
+            )
+        }
+        true -> {
+            val week = remember(vm.workouts, nowMs / 60_000) { com.monsterquest.core.Workouts.week(vm.workouts, nowMs) }
+            val zones = com.monsterquest.core.Workouts.zones(vm.state.settings.age, vm.restingHeartRate)
+            if (week.sessions.isNotEmpty()) {
+                val n = week.sessions.size
+                Text(
+                    "$n workout${if (n == 1) "" else "s"} · ${minutesText(week.totalMinutes)}",
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(top = 6.dp).testTag("workouts_week"),
+                )
+                week.sessions.take(7).forEach { WorkoutLine(it, zones) }
+                if (n > 7) Text("+ ${n - 7} more", fontSize = 12.sp, color = muted, modifier = Modifier.padding(top = 4.dp))
+            } else {
+                Text(
+                    if (week.last != null) "None yet this week. Your last one:" else "No workouts in the last month yet.",
+                    fontSize = 13.sp, color = muted, modifier = Modifier.padding(top = 6.dp),
+                )
+                week.last?.let { WorkoutLine(it, zones) }
+                if (week.last == null) {
+                    Text(
+                        "Ones from WHOOP, a watch or a fitness app show up here once they reach Health Connect.",
+                        fontSize = 12.sp, color = muted, modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+            if (!vm.state.settings.countWorkouts) {
+                Text(
+                    "Turn on Workouts count as steps in Settings and they open chests, warm eggs and walk the trail too.",
+                    fontSize = 12.sp, color = muted, modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+/** One workout: what and how long, then when, its heart rate and effort, and which app recorded it. */
+@Composable
+private fun WorkoutLine(w: com.monsterquest.core.WorkoutSession, zones: com.monsterquest.core.HeartZones) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val name = w.title ?: w.kind.label.replaceFirstChar { it.uppercase() }
+    val effort = w.averageBpm?.let { com.monsterquest.core.Workouts.effort(it, zones) }
+    val whenText = java.time.format.DateTimeFormatter.ofPattern("EEE h:mm a", java.util.Locale.getDefault())
+        .format(Instant.ofEpochMilli(w.startMs).atZone(ZoneId.systemDefault()))
+    val effortColor = when (effort) {
+        com.monsterquest.core.Effort.VIGOROUS -> Color(0xFFEF6F6C)
+        com.monsterquest.core.Effort.MODERATE -> Color(0xFFE9B44C)
+        com.monsterquest.core.Effort.LIGHT -> Color(0xFF6FD3A0)
+        else -> muted
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp).testTag("workout_${w.id}"), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(10.dp).clip(CircleShape).background(effortColor))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("$name · ${minutesText(w.durationMinutes)}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text(
+                listOfNotNull(
+                    whenText,
+                    w.averageBpm?.let { "avg $it bpm" },
+                    effort?.takeIf { it != com.monsterquest.core.Effort.REST }?.label,
+                    w.source,
+                ).joinToString(" · "),
+                fontSize = 12.sp, color = muted,
+            )
+        }
+    }
+}
+
+private fun minutesText(m: Int): String = when {
+    m < 60 -> "$m min"
+    m % 60 == 0 -> "${m / 60}h"
+    else -> "${m / 60}h ${m % 60}m"
+}

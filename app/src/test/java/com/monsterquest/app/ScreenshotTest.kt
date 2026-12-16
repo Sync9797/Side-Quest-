@@ -1223,6 +1223,42 @@ abstract class ScreenshotBase(private val device: String) {
         check(com.monsterquest.core.Reminders.streak(v.state.reminders.first { it.title == "Make bed" }, System.currentTimeMillis()) == 1)
     }
 
+    /** The Health page's workouts: this week's (from WHOOP or a watch, through Health Connect), or else the last one. */
+    @Test fun healthWorkouts() {
+        val now = System.currentTimeMillis()
+        val min = 60_000L
+        fun w(id: String, kind: com.monsterquest.core.WorkoutKind, endAgo: Long, mins: Int, bpm: Int?, source: String?) =
+            com.monsterquest.core.WorkoutSession(id, now - endAgo * min - mins * min, now - endAgo * min, kind, List(mins) { com.monsterquest.core.WorkoutMinute(bpm) }, source)
+        val v = vm()
+        // Ending a minute or two ago, so they're in this week whatever day the test runs.
+        v.debugSetWorkouts(listOf(
+            w("ride", com.monsterquest.core.WorkoutKind.CYCLE, 1, 52, 148, "WHOOP"),
+            w("lift", com.monsterquest.core.WorkoutKind.STRENGTH, 2, 40, 118, "WHOOP"),
+            w("yoga", com.monsterquest.core.WorkoutKind.YOGA, 3, 30, null, "Google Fit"),
+            w("old", com.monsterquest.core.WorkoutKind.RUN, 60L * 24 * 10, 35, 160, "WHOOP"),
+        ))
+        shot("78_health_workouts", content = onBackground { com.monsterquest.app.ui.HealthPage(v) })
+        rule.onNodeWithTag("health_page").performScrollToNode(androidx.compose.ui.test.hasTestTag("workouts_card"))
+        capture("78_health_workouts", 400)
+        rule.onNodeWithText("3 workouts · 2h 2m").assertExists()
+        rule.onNodeWithTag("workout_ride").assertExists()
+        rule.onNodeWithTag("workout_old").assertDoesNotExist()
+        rule.onNodeWithText("WHOOP", substring = true).assertExists()
+    }
+
+    /** No workouts this week yet: the last one instead. */
+    @Test fun healthLastWorkout() {
+        val now = System.currentTimeMillis()
+        val v = vm()
+        v.debugSetWorkouts(listOf(
+            com.monsterquest.core.WorkoutSession("old", now - 10 * 86_400_000L - 35 * 60_000L, now - 10 * 86_400_000L, com.monsterquest.core.WorkoutKind.RUN, List(35) { com.monsterquest.core.WorkoutMinute(160) }, "WHOOP"),
+        ))
+        shot("78b_health_last_workout", content = onBackground { com.monsterquest.app.ui.HealthPage(v) })
+        rule.onNodeWithTag("health_page").performScrollToNode(androidx.compose.ui.test.hasTestTag("workouts_card"))
+        rule.onNodeWithText("None yet this week. Your last one:").assertExists()
+        rule.onNodeWithTag("workout_old").assertExists()
+    }
+
     /** The loading screen at start-up: crest, title and loading bar. */
     @Test fun bootSplash() {
         shot("42_splash", advanceMs = 900) { com.monsterquest.app.ui.BootSplash("Aaronimus", durationMs = 1_600) {} }

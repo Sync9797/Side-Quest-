@@ -25,7 +25,24 @@ enum class WorkoutKind(val label: String, val usual: Effort) {
 data class WorkoutMinute(val bpm: Int?, val steps: Int = 0)
 
 /** A finished workout from Health Connect, minute by minute. */
-data class WorkoutSession(val id: String, val startMs: Long, val endMs: Long, val kind: WorkoutKind, val minutes: List<WorkoutMinute>)
+data class WorkoutSession(
+    val id: String,
+    val startMs: Long,
+    val endMs: Long,
+    val kind: WorkoutKind,
+    val minutes: List<WorkoutMinute>,
+    /** The app that recorded it (WHOOP, a watch's app, a fitness app), when known. */
+    val source: String? = null,
+    /** Its own name, if the app gave it one. */
+    val title: String? = null,
+) {
+    val durationMinutes: Int get() = ((endMs - startMs) / 60_000L).toInt().coerceAtLeast(0)
+    /** Average heart rate over the minutes a watch recorded one. */
+    val averageBpm: Int? get() = minutes.mapNotNull { it.bpm }.takeIf { it.isNotEmpty() }?.average()?.roundToInt()
+}
+
+/** This week's workouts (Monday on, newest first), their total time, and the latest one of all. */
+data class WorkoutWeek(val sessions: List<WorkoutSession>, val totalMinutes: Int, val last: WorkoutSession?)
 
 /** Heart rates where each effort starts. */
 data class HeartZones(val light: Int, val moderate: Int, val vigorous: Int, val max: Int)
@@ -45,6 +62,15 @@ data class HeartZones(val light: Int, val moderate: Int, val vigorous: Int, val 
  * - At most [DAILY_CAP] workout steps a day.
  */
 object Workouts {
+    /** The Health page's summary: this week's workouts, or failing that the last one. */
+    fun week(sessions: List<WorkoutSession>, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): WorkoutWeek {
+        val today = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
+        val monday = today.minusDays((today.dayOfWeek.value - 1).toLong()).atStartOfDay(zone).toInstant().toEpochMilli()
+        val done = sessions.filter { it.endMs <= nowMs }.distinctBy { it.id }.sortedByDescending { it.endMs }
+        val week = done.filter { it.endMs >= monday }
+        return WorkoutWeek(week, week.sumOf { it.durationMinutes }, done.firstOrNull())
+    }
+
     const val DAILY_CAP = 15_000
     /** Age used until one is set. */
     const val DEFAULT_AGE = 35

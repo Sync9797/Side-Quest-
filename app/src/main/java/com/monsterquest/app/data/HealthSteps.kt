@@ -215,9 +215,27 @@ object HealthSteps {
                 endMs = w.endTime.toEpochMilli(),
                 kind = kindOf(w.exerciseType),
                 minutes = List(mins) { i -> com.monsterquest.core.WorkoutMinute(beats[i].takeIf { it.isNotEmpty() }?.average()?.toInt(), steps[i].toInt()) },
+                source = appName(w.metadata.dataOrigin.packageName),
+                title = w.title?.takeIf { it.isNotBlank() },
             )
         }
     }.getOrNull()
+
+    /** A friendly name for the app that recorded a workout; null for ones we don't know. */
+    fun appName(pkg: String): String? = when {
+        pkg.startsWith("com.whoop") -> "WHOOP"
+        pkg == "com.google.android.apps.fitness" -> "Google Fit"
+        pkg.contains("shealth") || pkg.startsWith("com.samsung.android.health") -> "Samsung Health"
+        pkg.startsWith("com.fitbit") -> "Fitbit"
+        pkg.startsWith("com.garmin") -> "Garmin Connect"
+        pkg.startsWith("com.strava") -> "Strava"
+        pkg.startsWith("com.ouraring") -> "Oura"
+        pkg.startsWith("fi.polar") -> "Polar Flow"
+        pkg.startsWith("com.huawei.health") -> "Huawei Health"
+        pkg.startsWith("com.xiaomi") || pkg.startsWith("com.mc.miband") -> "Mi Fitness"
+        pkg.startsWith("com.peloton") -> "Peloton"
+        else -> null
+    }
 
     /** The latest resting heart rate in the last month, if any. */
     suspend fun restingHeartRate(context: Context): Int? = runCatching {
