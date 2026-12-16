@@ -403,8 +403,8 @@ abstract class ScreenshotBase(private val device: String) {
         rule.onNodeWithTag("due_reminder_$id").assertExists()
         // Done on the Make bed row itself (near midnight the other reminder can be due too).
         rule.onNode(
-            androidx.compose.ui.test.hasText("Done") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("due_reminder_$id")),
-            useUnmergedTree = true,
+            androidx.compose.ui.test.hasText("Done") and androidx.compose.ui.test.hasClickAction() and
+                androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("due_reminder_$id")),
         ).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         settle(300)
         rule.onNodeWithTag("due_reminder_$id").assertDoesNotExist()
