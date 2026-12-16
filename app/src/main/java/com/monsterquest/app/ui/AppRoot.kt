@@ -64,6 +64,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -438,11 +439,13 @@ private fun AppScreens(vm: GameViewModel, initialTab: Tab, initialSettings: Bool
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                // Each tap gives its icon a little move of its own.
+                val taps = remember { androidx.compose.runtime.mutableStateMapOf<Tab, Int>() }
                 val item: @Composable RowScope.(Tab) -> Unit = { t ->
                     NavigationBarItem(
                         selected = tab.navParent() == t && !settingsOpen,
-                        onClick = { tab = t; settingsOpen = false; vm.healthPage = false },
-                        icon = { GIcon(t.icon, Modifier.size(24.dp)) },
+                        onClick = { tab = t; settingsOpen = false; vm.healthPage = false; taps[t] = (taps[t] ?: 0) + 1 },
+                        icon = { NavIcon(t, taps[t] ?: 0) },
                         label = { Text(t.label, maxLines = 1, softWrap = false, fontSize = 11.sp) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = MaterialTheme.colorScheme.onPrimary,
@@ -698,4 +701,51 @@ private fun LeadRow(title: String, subtitle: String, onClick: () -> Unit, art: @
             Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+/**
+ * A menu icon that answers a tap: Today tips and settles, Health beats
+ * twice, Party hops, and Bag gives a shake. Quick, then still.
+ */
+@Composable
+private fun NavIcon(t: Tab, taps: Int) {
+    val scale = remember { androidx.compose.animation.core.Animatable(1f) }
+    val tilt = remember { androidx.compose.animation.core.Animatable(0f) }
+    val lift = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(taps) {
+        if (taps == 0) return@LaunchedEffect
+        val bouncy = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.32f, stiffness = 520f)
+        when (t) {
+            Tab.HEALTH -> {
+                // A heartbeat: two quick pulses.
+                val beat = androidx.compose.animation.core.tween<Float>(110)
+                scale.animateTo(1.25f, beat); scale.animateTo(0.95f, beat)
+                scale.animateTo(1.15f, beat); scale.animateTo(1f, androidx.compose.animation.core.tween(160))
+            }
+            Tab.MONSTERS -> launch {
+                // A hop, squashing a little as it lands.
+                lift.animateTo(-7f, androidx.compose.animation.core.tween(120))
+                launch { scale.snapTo(1.1f); scale.animateTo(1f, bouncy) }
+                lift.animateTo(0f, bouncy)
+            }
+            Tab.BAG -> {
+                tilt.snapTo(14f)
+                tilt.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.22f, stiffness = 700f))
+            }
+            else -> {
+                launch { scale.snapTo(0.8f); scale.animateTo(1f, bouncy) }
+                tilt.snapTo(-10f)
+                tilt.animateTo(0f, bouncy)
+            }
+        }
+    }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    GIcon(
+        t.icon,
+        Modifier.size(24.dp).graphicsLayer {
+            scaleX = scale.value; scaleY = scale.value
+            rotationZ = tilt.value
+            translationY = with(density) { lift.value.dp.toPx() }
+        },
+    )
 }
