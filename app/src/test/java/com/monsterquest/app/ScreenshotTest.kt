@@ -401,7 +401,11 @@ abstract class ScreenshotBase(private val device: String) {
         rule.onNodeWithTag("due_note", useUnmergedTree = true).assertExists()
         val id = v.state.reminders.first { it.title == "Make bed" }.id
         rule.onNodeWithTag("due_reminder_$id").assertExists()
-        rule.onAllNodesWithText("Done")[0].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        // Done on the Make bed row itself (near midnight the other reminder can be due too).
+        rule.onNode(
+            androidx.compose.ui.test.hasText("Done") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("due_reminder_$id")),
+            useUnmergedTree = true,
+        ).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         settle(300)
         rule.onNodeWithTag("due_reminder_$id").assertDoesNotExist()
         check(com.monsterquest.core.Reminders.streak(v.state.reminders.first { it.title == "Make bed" }, System.currentTimeMillis()) == 1)
