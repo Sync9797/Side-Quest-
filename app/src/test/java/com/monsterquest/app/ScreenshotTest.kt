@@ -375,6 +375,28 @@ abstract class ScreenshotBase(private val device: String) {
         check(rule.onAllNodesWithTag("sheet_full").fetchSemanticsNodes().isEmpty())
     }
 
+    /** A reminder that has rung shows over the map, Done right on it; one for later doesn't. */
+    @Test fun dueReminderOnMap() {
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        val t = java.time.LocalTime.now()
+        // Rang 20 minutes ago (but never before midnight, so it's always today's).
+        val rang = maxOf(0, t.hour * 60 + t.minute - 20)
+        var s = com.monsterquest.core.Reminders.add(sampleState(), "Make bed", rang / 60, rang % 60, (1..7).toSet(), Random(1)).state
+        s = com.monsterquest.core.Reminders.add(s, "Take vitamins", (t.hour + 2) % 24, 0, (1..7).toSet(), Random(2)).state
+        val v = vm(s)
+        v.debugSetLocation(40.7580, -73.9855, World.proceduralShrines(40.7580, -73.9855))
+        shot("06j_due_reminder") { AppRoot(v, Tab.MAP) }
+        rule.onNodeWithTag("due_reminders").assertExists()
+        rule.onNodeWithText("Make bed").assertExists()
+        rule.onNodeWithTag("due_note").assertExists()
+        val id = v.state.reminders.first { it.title == "Make bed" }.id
+        rule.onNodeWithTag("due_reminder_$id").assertExists()
+        rule.onAllNodesWithText("Done")[0].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(300)
+        rule.onNodeWithTag("due_reminder_$id").assertDoesNotExist()
+        check(com.monsterquest.core.Reminders.streak(v.state.reminders.first { it.title == "Make bed" }, System.currentTimeMillis()) == 1)
+    }
+
     /** Without location access, Today opens all the way up: the quests, not an empty map. */
     @Test fun todayWithoutLocation() {
         val v = vm()

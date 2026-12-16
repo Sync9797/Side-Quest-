@@ -104,6 +104,7 @@ private fun FullQuestList(vm: GameViewModel, now: Long, lists: MapQuestLists, e:
     }
     LazyColumn(modifier.fillMaxSize().testTag("map_quest_list")) {
         if (showTrail) item(key = "trail") { TrailBar(vm, now, Modifier.padding(bottom = 8.dp)) }
+        item(key = "due_reminders") { DueReminders(vm, now) }
         if (lists.forToday.isEmpty() && lists.later.isEmpty()) {
             item(key = "none") {
                 Text("No quests open. Add one, or enjoy the walk.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 8.dp))
@@ -393,7 +394,7 @@ private fun ProgressStrip(vm: GameViewModel, now: Long, sheet: TodaySheetState, 
 
 /** The quests line and Show all, at the top of the middle sheet. */
 @Composable
-private fun MiddleHeader(left: Int, sheet: TodaySheetState) {
+private fun MiddleHeader(left: Int, sheet: TodaySheetState, due: Int = 0) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -403,7 +404,10 @@ private fun MiddleHeader(left: Int, sheet: TodaySheetState) {
     ) {
         SheetHandle(sheet, Modifier.align(Alignment.CenterHorizontally))
         Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(leftText(left), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text(leftText(left), style = MaterialTheme.typography.titleLarge)
+                if (due > 0) DueNote(due)
+            }
             Text("Show all ▴", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
         }
     }
@@ -414,6 +418,7 @@ private fun MiddleHeader(left: Int, sheet: TodaySheetState) {
 private fun TopQuests(vm: GameViewModel, now: Long, lists: MapQuestLists, e: QuestEditing, onMore: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier) {
         TrailBar(vm, now, compact = true)
+        DueReminders(vm, now)
         lists.forToday.take(3).forEach { task ->
             QuestRow(task, now, onClick = { e.editing = task }, onComplete = { vm.completeTask(task.id) }, onDelete = { vm.deleteTask(task.id) })
         }
@@ -574,7 +579,7 @@ fun TodaySheet(vm: GameViewModel, sheet: TodaySheetState, nearby: (@Composable (
                 }
                 if (drawn(SheetLevel.MIDDLE)) {
                     Column(natural.fade(SheetLevel.MIDDLE)) {
-                        MiddleHeader(lists.forToday.size, sheet)
+                        MiddleHeader(lists.forToday.size, sheet, dueCount(vm, now))
                         TopQuests(vm, now, lists, e, onMore = { sheet.up() }, modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp))
                     }
                 }
@@ -614,7 +619,10 @@ fun TodaySheet(vm: GameViewModel, sheet: TodaySheetState, nearby: (@Composable (
                         Column(Modifier.fillMaxWidth().sheetDrag(sheet).padding(horizontal = 16.dp).padding(top = 2.dp, bottom = 4.dp)) {
                             SheetHandle(sheet, Modifier.align(Alignment.CenterHorizontally))
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(leftText(lists.forToday.size), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                                Column(Modifier.weight(1f)) {
+                                    Text(leftText(lists.forToday.size), style = MaterialTheme.typography.titleLarge)
+                                    dueCount(vm, now).takeIf { it > 0 }?.let { DueNote(it) }
+                                }
                                 SheetButton("▾", "Shrink to the progress bar") { sheet.down() }
                                 SheetButton("▴", "Show the whole Today page") { sheet.up() }
                             }
@@ -653,4 +661,57 @@ private fun SheetButton(symbol: String, label: String, onClick: () -> Unit) {
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) { Text(symbol, fontSize = 18.sp, color = MaterialTheme.colorScheme.primary) }
+}
+
+/** Reminders that have rung and are waiting: Done or Skip right on them. */
+private fun dueReminders(vm: GameViewModel, now: Long) =
+    vm.state.reminders.filter { com.monsterquest.core.Reminders.isOpen(it, now) }.sortedBy { it.hour * 60 + it.minute }
+
+private fun dueCount(vm: GameViewModel, now: Long) = dueReminders(vm, now).size
+
+/** "1 reminder due", under the quests line: kept apart from the quest count. */
+@Composable
+private fun DueNote(n: Int) {
+    Text(
+        if (n == 1) "1 reminder due" else "$n reminders due",
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = Gold,
+        modifier = Modifier.testTag("due_note"),
+    )
+}
+
+/**
+ * Over the map, a reminder shows only once it has rung and is waiting to be
+ * done (finishing on time keeps its streak); the rest stay on the Today page.
+ */
+@Composable
+private fun DueReminders(vm: GameViewModel, now: Long) {
+    val due = dueReminders(vm, now)
+    if (due.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp).testTag("due_reminders")) {
+        ListLabel("DUE NOW", Modifier.padding(top = 4.dp))
+        due.forEach { r ->
+            val streak = com.monsterquest.core.Reminders.streak(r, now)
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("due_reminder_${r.id}"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                com.monsterquest.app.ui.art.GIcon(com.monsterquest.app.ui.art.GameIcon.HOURGLASS, Modifier.size(20.dp), Gold)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(r.title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(
+                        "Reminder · ${r.timeLabel}" + if (streak > 0) " · streak $streak" else "",
+                        fontSize = 12.sp,
+                        color = Gold,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                }
+                androidx.compose.material3.TextButton(onClick = { vm.skipReminder(r.id) }) { Text("Skip", fontSize = 13.sp) }
+                SmallButton("Done", { vm.completeReminder(r.id) })
+            }
+        }
+    }
 }
