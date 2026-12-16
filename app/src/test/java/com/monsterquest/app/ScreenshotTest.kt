@@ -458,12 +458,12 @@ abstract class ScreenshotBase(private val device: String) {
     }
 
     /**
-     * The 3-mile view: zoomed all the way out, a pinch out that starts there pulls
+     * The 5-mile view: zoomed all the way out, a pinch out that starts there pulls
      * back to a flat map with every place as a pin; a pinch in comes back.
      */
     @Test fun mapOverview() {
         shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
-        // One level in: the first pinch out only reaches the farthest zoom (no 3-mile view yet).
+        // One level in: the first pinch out only reaches the farthest zoom (no 5-mile view yet).
         com.monsterquest.app.ui.GameMap.testStartZoom = com.monsterquest.app.ui.GameMap.MIN_ZOOM + 1
         try {
             val v = vm()

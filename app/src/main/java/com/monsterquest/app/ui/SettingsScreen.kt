@@ -585,10 +585,35 @@ private fun WorkoutAppChoice(vm: GameViewModel) {
                 Text(name, fontSize = 14.sp)
             }
         }
-        if (apps.isEmpty()) {
-            Text("No workout apps found on this phone yet (WHOOP, Strava, Garmin, Fitbit and others show up here once installed).", fontSize = 12.sp, color = muted)
+        // Any other app: a chosen one that isn't a known workout app shows as picked, and the full list opens below.
+        val all = remember { HealthSteps.launchableApps(context) }
+        val picked = chosen?.takeIf { c -> apps.none { it.first == c } }?.let { c -> all.firstOrNull { it.first == c } }
+        if (picked != null) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.RadioButton(selected = true, onClick = null)
+                Spacer(Modifier.width(8.dp))
+                Text(picked.second, fontSize = 14.sp)
+            }
         }
-        if (chosen != null && apps.none { it.first == chosen }) {
+        var showAll by remember { mutableStateOf(false) }
+        androidx.compose.material3.TextButton({ showAll = !showAll }, Modifier.testTag("workout_app_other")) {
+            Text(if (showAll) "Hide other apps" else "Other app…")
+        }
+        if (showAll) {
+            all.filter { a -> apps.none { it.first == a.first } }.forEach { (pkg, name) ->
+                Row(
+                    Modifier.fillMaxWidth()
+                        .selectable(chosen == pkg) { vm.updateSettings { it.copy(workoutApp = pkg) }; showAll = false }
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.RadioButton(selected = chosen == pkg, onClick = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(name, fontSize = 14.sp)
+                }
+            }
+        }
+        if (chosen != null && apps.none { it.first == chosen } && picked == null) {
             Text("Your chosen app isn't installed any more, so the app that recorded each workout opens instead.", fontSize = 12.sp, color = muted)
         }
     }

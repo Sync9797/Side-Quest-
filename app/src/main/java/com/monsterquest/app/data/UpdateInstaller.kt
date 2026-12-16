@@ -177,7 +177,9 @@ class UpdateReceiver : BroadcastReceiver() {
 class UpdatedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
-        if (!UpdateInstaller.takeStarted(context)) return
+        // Started from the game's own Update button: also try to open it. Any update (Obtainium, a
+        // downloaded file) still gets the notification, so the game is one tap away.
+        val fromGame = UpdateInstaller.takeStarted(context)
         val open = context.packageManager.getLaunchIntentForPackage(context.packageName)
             ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK) ?: return
         val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
@@ -198,6 +200,6 @@ class UpdatedReceiver : BroadcastReceiver() {
             nm.notify(UpdateInstaller.REOPEN_NOTIFICATION, n)
         }
         // Try to open it straight away (the notification is cleared once the game starts).
-        runCatching { context.startActivity(open) }
+        if (fromGame) runCatching { context.startActivity(open) }
     }
 }

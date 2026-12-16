@@ -170,10 +170,21 @@ object HealthSteps {
         pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
     }.getOrNull() ?: appName(pkg)?.takeIf { context.packageManager.getLaunchIntentForPackage(pkg) != null }
 
+    /** Every app you can open from the home screen (except this one), as package to name, by name. */
+    fun launchableApps(context: Context): List<Pair<String, String>> = runCatching {
+        val pm = context.packageManager
+        val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        pm.queryIntentActivities(main, 0)
+            .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
+            .filter { it.first != context.packageName }
+            .distinctBy { it.first }
+            .sortedBy { it.second.lowercase() }
+    }.getOrDefault(emptyList())
+
     /** The workout apps installed here that can be opened, as package to name, for the Settings choice. */
     fun installedWorkoutApps(context: Context, seen: Collection<String> = emptyList()): List<Pair<String, String>> {
         val pm = context.packageManager
-        return (KNOWN_WORKOUT_APPS + seen).distinct().mapNotNull { pkg ->
+        return (seen + KNOWN_WORKOUT_APPS).distinct().mapNotNull { pkg ->
             if (pm.getLaunchIntentForPackage(pkg) == null) null else pkg to (appLabel(context, pkg) ?: pkg)
         }.distinctBy { it.second }
     }
@@ -276,7 +287,7 @@ object HealthSteps {
                 endMs = w.endTime.toEpochMilli(),
                 kind = kindOf(w.exerciseType),
                 minutes = List(mins) { i -> com.monsterquest.core.WorkoutMinute(beats[i].takeIf { it.isNotEmpty() }?.average()?.toInt(), steps[i].toInt()) },
-                source = appName(w.metadata.dataOrigin.packageName),
+                source = appName(pkg) ?: appLabel(context, pkg),
                 title = w.title?.takeIf { it.isNotBlank() },
                 sourcePackage = pkg,
                 calories = kcal?.takeIf { it >= 1 }?.toInt(),

@@ -41,6 +41,11 @@
         <package android:name="com.sidequest.widgetmaker" />
         <!-- "Walk here": open walking directions in the phone's map app. -->
         <package android:name="com.google.android.apps.maps" />
+        <!-- Settings > Workouts: any app you can open from the home screen can be your workout app. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
         <!-- Health page: a workout opens the app that recorded it. -->
         <package android:name="com.whoop.android" />
         <package android:name="com.google.android.apps.fitness" />

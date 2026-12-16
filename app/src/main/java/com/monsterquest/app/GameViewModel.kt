@@ -295,7 +295,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 com.monsterquest.app.data.UpdateInstaller.install(app, apk, ua) { pct -> viewModelScope.launch { updateDownloading = pct } }
             }
             updateDownloading = null
-            updateInstallNote = failed ?: "Installing... Android may ask you to confirm. Your save is kept."
+            updateInstallNote = failed ?: "Installing... Android may ask you to confirm. It closes the game while it installs (the screen may go blank for a moment); then tap the Side Quest updated notification, or open the game again. Your save is kept."
         }
     }
 
