@@ -204,9 +204,20 @@ class TodaySheetState(initial: SheetLevel) {
         // Each fade happens over the middle of its stretch, so the ends stay crisp.
         fun ramp(x: Float, a: Float, b: Float) = if (b <= a) (if (x >= b) 1f else 0f) else (((x - a) / (b - a) - 0.15f) / 0.7f).coerceIn(0f, 1f)
         val lower = ramp(h, c, m)
+        if (wide && topPx > m) {
+            // Between the panel and the whole page, like a music player opening full screen:
+            // the panel's list fades out early, the page fades in late, and in between
+            // there's only the growing panel itself, so the two never show on top of each other.
+            val t = ((h - m) / (topPx - m)).coerceIn(0f, 1f)
+            val out = 1f - smooth((t / 0.4f).coerceIn(0f, 1f))
+            val into = smooth(((t - 0.5f) / 0.5f).coerceIn(0f, 1f))
+            return floatArrayOf(1f - lower, lower * out, into)
+        }
         val upper = ramp(h, m, topPx)
         return floatArrayOf(1f - lower, lower * (1f - upper), upper)
     }
+
+    private fun smooth(x: Float) = x * x * (3f - 2f * x)
 
     /** How far toward the full page (0 at the middle level or below, 1 at the top). */
     internal fun expansion(): Float {
@@ -252,7 +263,12 @@ class TodaySheetState(initial: SheetLevel) {
         heightPx = from
         anim = sc.launch {
             val a = androidx.compose.animation.core.Animatable(from)
-            a.animateTo(heightFor(target), androidx.compose.animation.core.spring(dampingRatio = 0.86f, stiffness = 520f)) { heightPx = value }
+            val m = heightFor(SheetLevel.MIDDLE)
+            // The panel opening to (or closing from) the whole page glides on a set curve, without a bounce.
+            val spec: androidx.compose.animation.core.AnimationSpec<Float> =
+                if (wide && maxOf(from, heightFor(target)) > m + 1f) androidx.compose.animation.core.tween(420, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                else androidx.compose.animation.core.spring(dampingRatio = 0.86f, stiffness = 520f)
+            a.animateTo(heightFor(target), spec) { heightPx = value }
             level = target
             heightPx = null
         }
@@ -659,7 +675,7 @@ fun TodaySheet(vm: GameViewModel, sheet: TodaySheetState, nearby: (@Composable (
                 }
                 if (drawn(SheetLevel.MIDDLE)) {
                     var tab by rememberSaveable { mutableIntStateOf(0) }
-                    Column(Modifier.fillMaxSize().fade(SheetLevel.MIDDLE).testTag("quest_panel")) {
+                    Column(Modifier.fillMaxSize().graphicsLayer { val a = fades[SheetLevel.MIDDLE.ordinal]; alpha = a; if (grow > 0f) { val sc = 1f - 0.04f * grow; scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.3f) } }.testTag("quest_panel")) {
                         Column(Modifier.fillMaxWidth().sheetDrag(sheet).padding(horizontal = 16.dp).padding(top = 2.dp, bottom = 4.dp)) {
                             SheetHandle(sheet, Modifier.align(Alignment.CenterHorizontally))
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -687,7 +703,14 @@ fun TodaySheet(vm: GameViewModel, sheet: TodaySheetState, nearby: (@Composable (
                             .fillMaxHeight()
                             .wrapContentWidth(Alignment.Start, unbounded = true)
                             .width(fullW)
-                            .fade(SheetLevel.FULL),
+                            .graphicsLayer {
+                                // Settles into place as it fades in: from a touch smaller to full size.
+                                val a = fades[SheetLevel.FULL.ordinal]
+                                alpha = a
+                                val sc = 0.95f + 0.05f * a
+                                scaleX = sc; scaleY = sc
+                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.3f)
+                            },
                     ) { FullToday(vm, sheet, nearby, counts) }
                 }
             }
