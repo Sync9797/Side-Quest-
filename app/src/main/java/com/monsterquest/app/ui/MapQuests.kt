@@ -205,12 +205,12 @@ class TodaySheetState(initial: SheetLevel) {
         fun ramp(x: Float, a: Float, b: Float) = if (b <= a) (if (x >= b) 1f else 0f) else (((x - a) / (b - a) - 0.15f) / 0.7f).coerceIn(0f, 1f)
         val lower = ramp(h, c, m)
         if (wide && topPx > m) {
-            // Between the panel and the whole page, like a music player opening full screen:
-            // the panel's list fades out early, the page fades in late, and in between
-            // there's only the growing panel itself, so the two never show on top of each other.
+            // Between the panel and the whole page the panel itself stretches, and its list
+            // hands over to the page as it goes: the two fades overlap, so there's always
+            // something showing and never a blank (dark) moment in the middle.
             val t = ((h - m) / (topPx - m)).coerceIn(0f, 1f)
-            val out = 1f - smooth((t / 0.4f).coerceIn(0f, 1f))
-            val into = smooth(((t - 0.5f) / 0.5f).coerceIn(0f, 1f))
+            val out = 1f - smooth(((t - 0.05f) / 0.55f).coerceIn(0f, 1f))
+            val into = smooth(((t - 0.25f) / 0.55f).coerceIn(0f, 1f))
             return floatArrayOf(1f - lower, lower * out, into)
         }
         val upper = ramp(h, m, topPx)
@@ -675,7 +675,7 @@ fun TodaySheet(vm: GameViewModel, sheet: TodaySheetState, nearby: (@Composable (
                 }
                 if (drawn(SheetLevel.MIDDLE)) {
                     var tab by rememberSaveable { mutableIntStateOf(0) }
-                    Column(Modifier.fillMaxSize().graphicsLayer { val a = fades[SheetLevel.MIDDLE.ordinal]; alpha = a; if (grow > 0f) { val sc = 1f - 0.04f * grow; scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.3f) } }.testTag("quest_panel")) {
+                    Column(Modifier.fillMaxSize().graphicsLayer { val a = fades[SheetLevel.MIDDLE.ordinal]; alpha = a; if (grow > 0f) { val sc = 1f + 0.03f * grow; scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.3f) } }.testTag("quest_panel")) {
                         Column(Modifier.fillMaxWidth().sheetDrag(sheet).padding(horizontal = 16.dp).padding(top = 2.dp, bottom = 4.dp)) {
                             SheetHandle(sheet, Modifier.align(Alignment.CenterHorizontally))
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -704,10 +704,10 @@ fun TodaySheet(vm: GameViewModel, sheet: TodaySheetState, nearby: (@Composable (
                             .wrapContentWidth(Alignment.Start, unbounded = true)
                             .width(fullW)
                             .graphicsLayer {
-                                // Settles into place as it fades in: from a touch smaller to full size.
+                                // Stretches into place with the panel as it fades in.
                                 val a = fades[SheetLevel.FULL.ordinal]
                                 alpha = a
-                                val sc = 0.95f + 0.05f * a
+                                val sc = 0.97f + 0.03f * grow
                                 scaleX = sc; scaleY = sc
                                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.3f)
                             },
