@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -630,7 +631,8 @@ fun TodaySheet(vm: GameViewModel, sheet: TodaySheetState, nearby: (@Composable (
                                 val away = kotlin.math.abs((pager.currentPage - page) + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
                                 val faded = Modifier.graphicsLayer { alpha = 1f - away }
                                 if (page == 0) {
-                                    quests(faded.onSizeChanged { questsH = it.height })
+                                    // At least as tall as Nearby gets, so swiping between them doesn't resize the sheet.
+                                    quests(faded.heightIn(min = 300.dp).onSizeChanged { questsH = it.height })
                                 } else {
                                     // As tall as the quests (so the sheet stays put), and never cramped.
                                     val h = with(density) { maxOf(questsH.toFloat(), 300.dp.toPx()).toDp() }
