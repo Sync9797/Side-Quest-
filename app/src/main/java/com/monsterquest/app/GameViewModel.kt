@@ -703,6 +703,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         FocusService.start(getApplication(), f.id, f.startMs, f.endMs)
     }
 
+    fun startPomodoro(workMin: Int, breakMin: Int, rounds: Int) {
+        val u = GameEngine.startPomodoro(state, workMin, breakMin, rounds, System.currentTimeMillis())
+        apply(u)
+        val f = u.state.focus ?: return
+        FocusStore.clear(getApplication())
+        FocusService.start(getApplication(), f.id, f.startMs, f.endMs, f.rounds, f.workMin, f.breakMin)
+    }
+
     fun giveUpFocus() = endFocus(success = false)
 
     fun dismissFocusResult() {

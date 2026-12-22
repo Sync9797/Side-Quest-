@@ -261,10 +261,51 @@ data class FocusSession(
     val id: String,
     val startMs: Long,
     val endMs: Long,
+    /** Minutes spent focusing (rewards go by this; a pomodoro's breaks don't count). */
     val minutes: Int,
-)
+    /** Pomodoro: focus rounds of [workMin] with [breakMin] breaks between them (0 rounds = one plain timer). */
+    val rounds: Int = 0,
+    val workMin: Int = 0,
+    val breakMin: Int = 0,
+) {
+    val pomodoro: Boolean get() = rounds > 0 && workMin > 0
+
+    /** Where a session is at [nowMs]: which round, whether it's a break, and when that stretch ends. */
+    data class Phase(val round: Int, val onBreak: Boolean, val endsMs: Long)
+
+    fun phaseAt(nowMs: Long): Phase {
+        if (!pomodoro) return Phase(1, false, endMs)
+        var t = startMs
+        for (r in 1..rounds) {
+            t += workMin * 60_000L
+            if (nowMs < t || r == rounds) return Phase(r, false, minOf(t, endMs))
+            val breakEnd = t + breakMin * 60_000L
+            if (nowMs < breakEnd) return Phase(r, true, breakEnd)
+            t = breakEnd
+        }
+        return Phase(rounds, false, endMs)
+    }
+
+    /** Every moment a stretch starts or ends after the start (work ends, break ends), in order. */
+    fun phaseChanges(): List<Pair<Long, Boolean>> {
+        if (!pomodoro) return emptyList()
+        val out = mutableListOf<Pair<Long, Boolean>>()
+        var t = startMs
+        for (r in 1 until rounds) {
+            t += workMin * 60_000L
+            out += t to true // a break starts
+            t += breakMin * 60_000L
+            out += t to false // back to focus
+        }
+        return out
+    }
+}
 
 val FOCUS_DURATIONS = listOf(15, 30, 45, 60, 90, 120)
+
+/** Pomodoro styles: focus minutes and break minutes. */
+val POMODORO_STYLES = listOf(25 to 5, 50 to 10)
+val POMODORO_ROUNDS = listOf(2, 3, 4)
 
 /**
  * A rare monster on its way to you (after a two-hour phone-free session or a

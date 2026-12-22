@@ -52,6 +52,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.monsterquest.app.GameViewModel
 import com.monsterquest.core.FOCUS_DURATIONS
+import com.monsterquest.core.POMODORO_ROUNDS
+import com.monsterquest.core.POMODORO_STYLES
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import com.monsterquest.core.FocusSession
 import com.monsterquest.core.GameEngine
 import com.monsterquest.core.LootBoxes
@@ -61,12 +66,19 @@ import kotlinx.coroutines.delay
 /** Card on the Quests tab for starting a phone-free session. */
 @Composable
 fun FocusCard(vm: GameViewModel) {
-    var minutes by remember { mutableIntStateOf(30) }
+    var timerMinutes by remember { mutableIntStateOf(30) }
+    val settings = vm.state.settings
+    val pomodoro = settings.focusPomodoro
+    val (workMin, breakMin) = POMODORO_STYLES.getOrElse(settings.pomodoroStyle) { POMODORO_STYLES[0] }
+    val rounds = settings.pomodoroRounds.takeIf { it in POMODORO_ROUNDS } ?: 4
+    // Rewards go by the minutes spent focusing (a pomodoro's breaks don't count).
+    val minutes = if (pomodoro) workMin * rounds else timerMinutes
+    val begin = { if (pomodoro) vm.startPomodoro(workMin, breakMin, rounds) else vm.startFocus(timerMinutes) }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         // Start either way; without notifications the session still works, it's just silent.
-        vm.startFocus(minutes)
+        begin()
     }
-    val open = vm.state.settings.focusOpen
+    val open = settings.focusOpen
     GameCard(border = MpBlue) {
         // Tap the title to fold the card to one line (remembered).
         Row(
@@ -83,17 +95,44 @@ fun FocusCard(vm: GameViewModel) {
         }
         DropdownReveal(open) {
         Column {
+        SegmentedTabs(
+            listOf("Timer", "Pomodoro"),
+            if (pomodoro) 1 else 0,
+            { i -> vm.updateSettings { it.copy(focusPomodoro = i == 1) } },
+            Modifier.padding(bottom = 8.dp),
+        )
         Text(
-            "Start a timer and put your phone down. The screen stays on with the timer; stay in the game until time's up to earn rewards.",
+            if (pomodoro) "Focus in rounds with short breaks between. Phone down during each round; on a break, use your phone freely and come back when it ends."
+            else "Start a timer and put your phone down. The screen stays on with the timer; stay in the game until time's up to earn rewards.",
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(8.dp))
-        // Two rows of three so the chips fit on the narrowest screens.
-        FOCUS_DURATIONS.chunked(3).forEach { row ->
+        if (pomodoro) {
             Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                row.forEach { m ->
-                    SmallButton("$m min", { minutes = m }, Modifier.weight(1f), outlined = m != minutes)
+                POMODORO_STYLES.forEachIndexed { i, (w, b) ->
+                    SmallButton("$w min · $b break", { vm.updateSettings { it.copy(pomodoroStyle = i) } }, Modifier.weight(1f).testTag("pomodoro_style_$w"), outlined = w != workMin)
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                POMODORO_ROUNDS.forEach { r ->
+                    SmallButton("$r rounds", { vm.updateSettings { it.copy(pomodoroRounds = r) } }, Modifier.weight(1f).testTag("pomodoro_rounds_$r"), outlined = r != rounds)
+                }
+            }
+            val total = minutes + breakMin * (rounds - 1)
+            Text(
+                "$minutes min focused · ${formatDuration(total * 60_000L)} in all",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        } else {
+            // Two rows of three so the chips fit on the narrowest screens.
+            FOCUS_DURATIONS.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { m ->
+                        SmallButton("$m min", { timerMinutes = m }, Modifier.weight(1f), outlined = m != timerMinutes)
+                    }
                 }
             }
         }
@@ -120,7 +159,7 @@ fun FocusCard(vm: GameViewModel) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            "Leave the game early: −${GameEngine.focusPenalty(vm.state)} gold, −1 hunt token",
+            (if (pomodoro) "Leave the game during a round: " else "Leave the game early: ") + "−${GameEngine.focusPenalty(vm.state)} gold, −1 hunt token",
             fontSize = 12.sp,
             color = HpRed,
         )
@@ -129,11 +168,19 @@ fun FocusCard(vm: GameViewModel) {
         Button(
             onClick = {
                 if (Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                else vm.startFocus(minutes)
+                else begin()
             },
             enabled = !full,
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text(if (full) "Box storage full ($MAX_LOOT_BOXES). Open one in the Bag" else "Start $minutes-minute session") }
+            modifier = Modifier.fillMaxWidth().testTag("focus_start"),
+        ) {
+            Text(
+                when {
+                    full -> "Box storage full ($MAX_LOOT_BOXES). Open one in the Bag"
+                    pomodoro -> "Start $rounds-round pomodoro"
+                    else -> "Start $minutes-minute session"
+                },
+            )
+        }
         }
         }
     }
@@ -156,7 +203,10 @@ fun FocusOverlay(session: FocusSession, onGiveUp: () -> Unit, onDone: () -> Unit
         }
     }
     var confirmGiveUp by remember { mutableStateOf(false) }
-    val dimmed = !confirmGiveUp && now - lastTouch > DIM_AFTER_MS
+    val phase = session.phaseAt(now)
+    val onBreak = phase.onBreak
+    // A break keeps the screen bright: it's free time.
+    val dimmed = !confirmGiveUp && !onBreak && now - lastTouch > DIM_AFTER_MS
     // Back would leave the game and fail the session; just brighten the screen instead.
     BackHandler { lastTouch = System.currentTimeMillis() }
     val activity = LocalContext.current as? Activity
@@ -177,6 +227,8 @@ fun FocusOverlay(session: FocusSession, onGiveUp: () -> Unit, onDone: () -> Unit
         }
     }
     val left = (session.endMs - now).coerceAtLeast(0)
+    // A pomodoro counts down the round (or break) it's in.
+    val shown = (phase.endsMs - now).coerceAtLeast(0)
 
     if (confirmGiveUp) {
         GiveUpDialog(
@@ -193,12 +245,26 @@ fun FocusOverlay(session: FocusSession, onGiveUp: () -> Unit, onDone: () -> Unit
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), contentAlignment = Alignment.Center) {
             Column(Modifier.widthIn(max = 480.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 val dim = Color(0xFF4A5557)
-                GIcon(GameIcon.PHONE_OFF, Modifier.size(72.dp), if (dimmed) dim else MpBlue)
-                Text("Phone-free session", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = if (dimmed) dim else Gold)
+                GIcon(GameIcon.PHONE_OFF, Modifier.size(72.dp), if (dimmed) dim else if (onBreak) HpGreen else MpBlue)
+                Text(
+                    when {
+                        !session.pomodoro -> "Phone-free session"
+                        onBreak -> "Break time"
+                        else -> "Focus · round ${phase.round} of ${session.rounds}"
+                    },
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (dimmed) dim else if (onBreak) HpGreen else Gold,
+                    modifier = Modifier.testTag("focus_phase"),
+                )
+                if (session.pomodoro) {
+                    Spacer(Modifier.height(10.dp))
+                    PomodoroDots(session, phase, dimmed)
+                }
                 Spacer(Modifier.height(12.dp))
-                val h = left / 3_600_000
-                val m = (left / 60_000) % 60
-                val sec = (left / 1000) % 60
+                val h = shown / 3_600_000
+                val m = (shown / 60_000) % 60
+                val sec = (shown / 1000) % 60
                 Text(
                     if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%02d:%02d".format(m, sec),
                     fontSize = 48.sp,
@@ -206,8 +272,21 @@ fun FocusOverlay(session: FocusSession, onGiveUp: () -> Unit, onDone: () -> Unit
                     color = if (dimmed) Color(0xFF6B7779) else MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.height(12.dp))
+                if (session.pomodoro) {
+                    Text(
+                        "${formatDuration(left)} left in all",
+                        fontSize = 14.sp,
+                        color = if (dimmed) dim else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
                 Text(
-                    if (dimmed) "Tap to brighten" else "Put your phone down. The screen stays on and dims; leaving Side Quest fails the session (phone calls are fine).",
+                    when {
+                        dimmed -> "Tap to brighten"
+                        onBreak -> "Use your phone freely. Round ${phase.round + 1} starts when the timer ends: come back to Side Quest then (you'll get a nudge, and a minute to get back)."
+                        session.pomodoro -> "Phone down for this round. The screen stays on and dims; leaving Side Quest during a round fails the session (phone calls are fine)."
+                        else -> "Put your phone down. The screen stays on and dims; leaving Side Quest fails the session (phone calls are fine)."
+                    },
                     textAlign = TextAlign.Center,
                     color = if (dimmed) dim else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -221,6 +300,26 @@ fun FocusOverlay(session: FocusSession, onGiveUp: () -> Unit, onDone: () -> Unit
 }
 
 private const val DIM_AFTER_MS = 15_000L
+
+/** One dot per round: done rounds filled, the current one ringed. */
+@Composable
+private fun PomodoroDots(session: FocusSession, phase: FocusSession.Phase, dimmed: Boolean) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        val on = if (dimmed) Color(0xFF4A5557) else Gold
+        val off = if (dimmed) Color(0xFF2A3133) else MaterialTheme.colorScheme.surfaceVariant
+        for (r in 1..session.rounds) {
+            val done = r < phase.round || (r == phase.round && phase.onBreak)
+            val current = r == phase.round && !phase.onBreak
+            Box(
+                Modifier
+                    .size(if (current) 16.dp else 12.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(if (done) on else off)
+                    .then(if (current) Modifier.border(2.dp, on, androidx.compose.foundation.shape.CircleShape) else Modifier),
+            )
+        }
+    }
+}
 
 /** No accidental quitting: giving up a session has to be confirmed. */
 @Composable

@@ -2080,6 +2080,22 @@ object GameEngine {
         return Update(state.copy(focus = session), "Phone-free for $minutes minutes. Put your phone down and stay in the game.")
     }
 
+    /**
+     * A pomodoro: [rounds] focus stretches of [workMin] with [breakMin] breaks
+     * between them. Breaks are free time (leaving the game is fine); rewards go
+     * by the focus minutes only.
+     */
+    fun startPomodoro(state: GameState, workMin: Int, breakMin: Int, rounds: Int, nowMs: Long, rng: Random = Random.Default): Update {
+        if (state.focus != null) return Update(state, "A phone-free session is already running.")
+        if (state.lootBoxes.size >= MAX_LOOT_BOXES) {
+            return Update(state, "You're holding $MAX_LOOT_BOXES loot boxes. Open or discard one first.")
+        }
+        val focusMin = workMin * rounds
+        val total = focusMin + breakMin * (rounds - 1)
+        val session = FocusSession(newId(rng), nowMs, nowMs + total * 60_000L, focusMin, rounds, workMin, breakMin)
+        return Update(state.copy(focus = session), "Pomodoro: $rounds rounds of $workMin minutes, $breakMin-minute breaks between. Round 1, phone down.")
+    }
+
     /** When a finished session's visitor sets out: as the session ends. */
     private fun nowMsForVisitor(f: FocusSession) = f.endMs
 
@@ -2139,7 +2155,7 @@ object GameEngine {
             val rarity = LootBoxes.roll(f.minutes, rng)
             val box = LootBox(newId(rng), rarity, f.endMs, halfWalk = f.minutes >= HALF_WALK_MINUTES)
             s = s.copy(lootBoxes = s.lootBoxes + box)
-            val msg = StringBuilder("Phone-free for ${f.minutes} min! You earned a Level ${rarity.level} ${rarity.label} loot box. Walk ${box.milesLabel} mile(s) to open it")
+            val msg = StringBuilder((if (f.pomodoro) "Pomodoro done: ${f.rounds} rounds, ${f.minutes} min focused!" else "Phone-free for ${f.minutes} min!") + " You earned a Level ${rarity.level} ${rarity.label} loot box. Walk ${box.milesLabel} mile(s) to open it")
             msg.append(if (box.halfWalk) " (half the usual walk)." else ".")
             // Long sessions pay more on top: a Scholar's Tome, training for the party, rest for the hero.
             val bonus = focusBonus(f.minutes)

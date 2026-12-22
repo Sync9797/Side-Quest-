@@ -776,6 +776,16 @@ abstract class ScreenshotBase(private val device: String) {
         check(v.state.focus != null) { "Keep going must not end the session" }
     }
 
+    /** A pomodoro shows its round, the dots, and the round's own countdown. */
+    @Test fun focusPomodoro() {
+        val v = vm()
+        v.startPomodoro(25, 5, 4)
+        shot("09b_focus_pomodoro") { AppRoot(v) }
+        rule.onNodeWithText("Focus · round 1 of 4").assertExists()
+        rule.onNodeWithText("left in all", substring = true).assertExists()
+        check(v.state.focus?.minutes == 100) { "focus minutes: ${v.state.focus?.minutes}" }
+    }
+
     @Test fun adventures() {
         shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
         val base = sampleState()
@@ -2050,6 +2060,15 @@ abstract class ScreenshotBase(private val device: String) {
         settle(400)
         capture("67c_journey", 300)
         rule.onNodeWithTag("journey_page").assertExists()
+        // Pomodoro: rounds with breaks, remembered.
+        rule.onNodeWithTag("seg_Pomodoro").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(300)
+        org.junit.Assert.assertTrue(v.state.settings.focusPomodoro)
+        rule.onNodeWithTag("pomodoro_rounds_3").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(300)
+        rule.onNodeWithText("Start 3-round pomodoro").assertExists()
+        rule.onNodeWithText("75 min focused", substring = true).assertExists()
+        capture("67d_focus_pomodoro", 300)
         rule.onNodeWithTag("focus-header").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         capture("67b_focus_folded", 600)
         org.junit.Assert.assertFalse(v.state.settings.focusOpen)

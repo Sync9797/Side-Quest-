@@ -34,6 +34,12 @@ class FocusService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var sessionId: String? = null
     private var endMs = 0L
+    /** The session's rounds and breaks (a plain timer has none). */
+    private var session: com.monsterquest.core.FocusSession? = null
+    /** Outside the game right now (another app in front). */
+    private var away = false
+
+    private fun onBreak() = session?.phaseAt(System.currentTimeMillis())?.onBreak == true
 
     /** A call was going on during this time away; after it ends the player gets a fresh grace period. */
     private var callSeen = false
@@ -42,6 +48,8 @@ class FocusService : Service() {
 
     private fun checkLeft() {
         when {
+            // A pomodoro break is free time.
+            onBreak() -> {}
             inCall() -> {
                 callSeen = true
                 handler.postDelayed(leaveCheck, CALL_POLL_MS)
@@ -79,7 +87,8 @@ class FocusService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_LEFT -> {
-                if (sessionId != null) {
+                away = true
+                if (sessionId != null && !onBreak()) {
                     handler.removeCallbacks(leaveCheck)
                     callSeen = false
                     handler.postDelayed(leaveCheck, LEAVE_GRACE_MS)
@@ -87,6 +96,7 @@ class FocusService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_RETURNED -> {
+                away = false
                 handler.removeCallbacks(leaveCheck)
                 callSeen = false
                 return START_NOT_STICKY
@@ -101,6 +111,9 @@ class FocusService : Service() {
         }
         sessionId = id
         endMs = end
+        away = false
+        val rounds = intent.getIntExtra(EXTRA_ROUNDS, 0)
+        session = com.monsterquest.core.FocusSession(id, start, end, 0, rounds, intent.getIntExtra(EXTRA_WORK, 0), intent.getIntExtra(EXTRA_BREAK, 0))
         createChannels(this)
 
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
@@ -108,12 +121,45 @@ class FocusService : Service() {
 
         handler.removeCallbacksAndMessages(null)
         handler.postDelayed(endCheck, (end - System.currentTimeMillis()).coerceAtLeast(0))
+        // Pomodoro: a nudge as each break starts and ends.
+        val now = System.currentTimeMillis()
+        session?.phaseChanges()?.filter { it.first > now }?.forEach { (at, breakStarts) ->
+            handler.postDelayed({ phaseChanged(breakStarts) }, at - now)
+        }
         return START_NOT_STICKY
+    }
+
+    private fun phaseChanged(breakStarts: Boolean) {
+        val s = session ?: return
+        if (sessionId == null) return
+        val phase = s.phaseAt(System.currentTimeMillis() + 1_000)
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val (title, text) = if (breakStarts) {
+            handler.removeCallbacks(leaveCheck)
+            "Break time: ${s.breakMin} min" to "Round ${phase.round} of ${s.rounds} done. Use your phone freely until ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(phase.endsMs))}."
+        } else {
+            // Back to focus: someone still in another app gets a minute to come back.
+            if (away) handler.postDelayed(leaveCheck, BREAK_RETURN_GRACE_MS)
+            "Break's over: round ${phase.round} of ${s.rounds}" to if (away) "Back to Side Quest within a minute to keep your session." else "Phone down for ${s.workMin} minutes."
+        }
+        nm.notify(
+            PHASE_ID,
+            NotificationCompat.Builder(this, PHASE_CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_focus)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setContentIntent(openAppIntent(this))
+                .setAutoCancel(true)
+                .setTimeoutAfter(5 * 60_000L)
+                .build(),
+        )
     }
 
     private fun finish(outcome: FocusStore.Outcome, title: String, text: String) {
         val id = sessionId ?: return
         sessionId = null
+        (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(PHASE_ID)
         FocusStore.record(this, id, outcome)
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.notify(
@@ -149,6 +195,14 @@ class FocusService : Service() {
         private const val EXTRA_ID = "id"
         private const val EXTRA_START = "start"
         private const val EXTRA_END = "end"
+        private const val EXTRA_ROUNDS = "rounds"
+        private const val EXTRA_WORK = "work"
+        private const val EXTRA_BREAK = "break"
+        private const val PHASE_CHANNEL = "focus_phase"
+        private const val PHASE_ID = 43
+
+        /** After a pomodoro break, time to get back into the game before the session fails. */
+        const val BREAK_RETURN_GRACE_MS = 60_000L
         private const val ONGOING_CHANNEL = "focus_ongoing"
         private const val RESULT_CHANNEL = "focus_result"
         private const val ONGOING_ID = 41
@@ -172,11 +226,14 @@ class FocusService : Service() {
             runCatching { context.startService(Intent(context, FocusService::class.java).setAction(action)) }
         }
 
-        fun start(context: Context, id: String, startMs: Long, endMs: Long) {
+        fun start(context: Context, id: String, startMs: Long, endMs: Long, rounds: Int = 0, workMin: Int = 0, breakMin: Int = 0) {
             val intent = Intent(context, FocusService::class.java)
                 .putExtra(EXTRA_ID, id)
                 .putExtra(EXTRA_START, startMs)
                 .putExtra(EXTRA_END, endMs)
+                .putExtra(EXTRA_ROUNDS, rounds)
+                .putExtra(EXTRA_WORK, workMin)
+                .putExtra(EXTRA_BREAK, breakMin)
             ContextCompat.startForegroundService(context, intent)
         }
 
@@ -195,6 +252,7 @@ class FocusService : Service() {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.createNotificationChannel(NotificationChannel(ONGOING_CHANNEL, "Phone-free session", NotificationManager.IMPORTANCE_LOW))
             nm.createNotificationChannel(NotificationChannel(RESULT_CHANNEL, "Phone-free results", NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(NotificationChannel(PHASE_CHANNEL, "Pomodoro breaks", NotificationManager.IMPORTANCE_HIGH))
         }
     }
 }

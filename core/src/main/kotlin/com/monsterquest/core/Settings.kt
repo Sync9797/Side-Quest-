@@ -102,6 +102,10 @@ data class Settings(
     val healthOpen: Boolean = false,
     /** The Phone-free challenge card on Quests is open (true) or folded to one line. */
     val focusOpen: Boolean = true,
+    /** Phone-free challenge: a pomodoro (rounds with breaks) instead of one timer, and its last style and rounds. */
+    val focusPomodoro: Boolean = false,
+    val pomodoroStyle: Int = 0,
+    val pomodoroRounds: Int = 4,
     /** Look up the real weather where you are; it changes which monsters are out. */
     val liveWeather: Boolean = true,
     val battleSpeed: BattleSpeed = BattleSpeed.NORMAL,
