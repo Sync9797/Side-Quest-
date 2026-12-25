@@ -39,6 +39,35 @@ class FocusService : Service() {
     /** Outside the game right now (another app in front). */
     private var away = false
 
+    /** The screen was locked from inside the game (which then stepped aside so the lock screen shows the live timer). */
+    private var lockedFromGame = false
+
+    /** Unlocking after locking from the game: a nudge, and a little longer than usual to tap back in. */
+    private val unlockReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != Intent.ACTION_USER_PRESENT || !lockedFromGame || sessionId == null) return
+            lockedFromGame = false
+            if (onBreak()) return
+            away = true
+            handler.removeCallbacks(leaveCheck)
+            callSeen = false
+            handler.postDelayed(leaveCheck, UNLOCK_GRACE_MS)
+            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(
+                PHASE_ID,
+                NotificationCompat.Builder(this@FocusService, PHASE_CHANNEL)
+                    .setSmallIcon(R.drawable.ic_stat_focus)
+                    .setContentTitle("Back to your session")
+                    .setContentText("Tap to return to Side Quest within ${UNLOCK_GRACE_MS / 1000} seconds.")
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setContentIntent(openAppIntent(this@FocusService))
+                    .setAutoCancel(true)
+                    .setTimeoutAfter(UNLOCK_GRACE_MS)
+                    .build(),
+            )
+        }
+    }
+    private var unlockRegistered = false
+
     private fun onBreak() = session?.phaseAt(System.currentTimeMillis())?.onBreak == true
 
     /** A call was going on during this time away; after it ends the player gets a fresh grace period. */
@@ -95,8 +124,14 @@ class FocusService : Service() {
                 }
                 return START_NOT_STICKY
             }
+            ACTION_LOCKED -> {
+                if (sessionId != null) lockedFromGame = true
+                return START_NOT_STICKY
+            }
             ACTION_RETURNED -> {
                 away = false
+                lockedFromGame = false
+                (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(PHASE_ID)
                 handler.removeCallbacks(leaveCheck)
                 callSeen = false
                 return START_NOT_STICKY
@@ -115,6 +150,10 @@ class FocusService : Service() {
         val rounds = intent.getIntExtra(EXTRA_ROUNDS, 0)
         session = com.monsterquest.core.FocusSession(id, start, end, 0, rounds, intent.getIntExtra(EXTRA_WORK, 0), intent.getIntExtra(EXTRA_BREAK, 0))
         createChannels(this)
+        if (!unlockRegistered) {
+            ContextCompat.registerReceiver(this, unlockReceiver, android.content.IntentFilter(Intent.ACTION_USER_PRESENT), ContextCompat.RECEIVER_NOT_EXPORTED)
+            unlockRegistered = true
+        }
 
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
         ServiceCompat.startForeground(this, ONGOING_ID, ongoingNotification(end), type)
@@ -180,6 +219,8 @@ class FocusService : Service() {
     }
 
     override fun onDestroy() {
+        if (unlockRegistered) runCatching { unregisterReceiver(unlockReceiver) }
+        unlockRegistered = false
         handler.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
@@ -233,6 +274,10 @@ class FocusService : Service() {
         private const val RESULT_ID = 42
         private const val ACTION_LEFT = "com.monsterquest.app.focus.LEFT"
         private const val ACTION_RETURNED = "com.monsterquest.app.focus.RETURNED"
+        private const val ACTION_LOCKED = "com.monsterquest.app.focus.LOCKED"
+
+        /** After unlocking a phone locked from the game: time to tap back in. */
+        const val UNLOCK_GRACE_MS = 30_000L
 
         /** Time allowed outside the game (an accidental tap on Home) before the session fails. */
         const val LEAVE_GRACE_MS = 15_000L
@@ -244,6 +289,9 @@ class FocusService : Service() {
         fun appLeft(context: Context) = send(context, ACTION_LEFT)
 
         fun appReturned(context: Context) = send(context, ACTION_RETURNED)
+
+        /** The screen was locked from inside the game. */
+        fun screenLocked(context: Context) = send(context, ACTION_LOCKED)
 
         private fun send(context: Context, action: String) {
             // Only reaches a running session; plain startService is allowed while the service is in the foreground.

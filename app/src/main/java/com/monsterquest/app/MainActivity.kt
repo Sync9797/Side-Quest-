@@ -68,6 +68,15 @@ class MainActivity : ComponentActivity() {
         vm.refreshWaterNotifications()
         val screenOn = (getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive
         if (vm.state.focus != null && screenOn && !isChangingConfigurations) FocusService.appLeft(this)
+        // Locked from inside a session: step aside, so the lock screen (and Samsung's Now Bar) shows
+        // the live timer; it only shows apps that aren't on top. Unlocking brings a nudge to tap back in.
+        if (vm.state.focus != null && !screenOn && !isChangingConfigurations) {
+            FocusService.screenLocked(this)
+            moveTaskToBack(true)
+        } else if (vm.batterySaver && !screenOn && !isChangingConfigurations) {
+            // The same for a battery saver walk, so its steps and any ambush show on the lock screen.
+            moveTaskToBack(true)
+        }
         super.onStop()
     }
 
