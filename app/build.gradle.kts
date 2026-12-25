@@ -14,8 +14,8 @@ android {
         applicationId = "com.monsterquest.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 300
-        versionName = "3.80.0"
+        versionCode = 301
+        versionName = "3.81.0"
     }
 
     signingConfigs {

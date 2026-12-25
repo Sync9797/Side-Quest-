@@ -1443,6 +1443,20 @@ class Battle(
                 if (f.alive) { f.accuracyDown = true; f.scorchTurns = 3; f.scorchDamage = scaled(8, actor.level); f.scorchVerb = "is scoured by sand" }
             }.also { raiseWeather(Weather.SANDSTORM) }
             "toxic_gale" -> hitAll(ALL_FOES_SHARE * 0.9, Element.GAS) { f, _ -> inflict(actor, f, Status.POISON, 0.7) }
+            "typhoon" -> {
+                hitAll(ALL_FOES_SHARE, Element.WATER) { f, _ ->
+                    // The spout washes away every boost the foe built up.
+                    if (f.alive && f.stages.values.any { it > 0 }) {
+                        f.stages.keys.toList().forEach { k -> if ((f.stages[k] ?: 0) > 0) f.stages[k] = 0 }
+                        log += "${f.name}'s raised stats are washed away!"
+                    }
+                }
+                raiseWeather(Weather.RAIN)
+            }
+            "nightwind" -> hitAll(ALL_FOES_SHARE * 0.9, Element.CORRUPT) { f, _ ->
+                if (f.alive) lowerStage(f, BattleStat.ATTACK)
+                inflict(actor, f, Status.SLEEP, 0.2)
+            }
             "black_lightning" -> {
                 hitOne(ONE_FOE_SHARE, Element.CORRUPT, crit = 0.25)
                 inflict(actor, enemy, Status.SLEEP, 0.25)

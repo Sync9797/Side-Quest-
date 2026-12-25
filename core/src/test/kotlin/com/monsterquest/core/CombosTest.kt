@@ -37,7 +37,11 @@ class CombosTest {
     private fun fill(b: Battle) { b.allies.first { it.isHero }.mp = 999 }
 
     @Test fun everyComboIsTwoDifferentRealSpells() {
-        assertEquals(22, Combos.all.size)
+        assertEquals(24, Combos.all.size)
+        // Wind combos with every other attack spell.
+        for (bolt in listOf("ember_bolt", "spark_bolt", "tide_bolt", "venom_bolt", "shadow_bolt", "stone_bolt")) {
+            assertNotNull(Combos.of("gust_bolt", bolt), bolt)
+        }
         for (c in Combos.all) {
             assertNotNull(Spells.byId(c.a), c.id)
             assertNotNull(Spells.byId(c.b), c.id)

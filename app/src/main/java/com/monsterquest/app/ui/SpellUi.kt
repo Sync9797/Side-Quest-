@@ -78,6 +78,8 @@ private fun comboLook(id: String): ComboLook = when (id) {
     "thunderhead" -> ComboLook(GameIcon.STORM, SPARK_C, GameIcon.WIND, WIND_C)
     "sandstorm" -> ComboLook(GameIcon.WIND, EARTH_C, GameIcon.LEAF, EARTH_C)
     "toxic_gale" -> ComboLook(GameIcon.WIND, GAS_C, GameIcon.GAS, GAS_C)
+    "typhoon" -> ComboLook(GameIcon.WIND, WATER_C, GameIcon.DROP, WATER_C)
+    "nightwind" -> ComboLook(GameIcon.WIND, SHADOW_C, GameIcon.MOON, SHADOW_C)
     "black_lightning" -> ComboLook(GameIcon.BOLT, SHADOW_C, GameIcon.MOON, SHADOW_C)
     "plague_shade" -> ComboLook(GameIcon.GAS, SHADOW_C, GameIcon.MOON, SHADOW_C)
     "acid_rain" -> ComboLook(GameIcon.CLOUD, GAS_C, GameIcon.DROP, WATER_C)

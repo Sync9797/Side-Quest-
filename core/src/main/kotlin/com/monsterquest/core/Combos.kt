@@ -61,6 +61,8 @@ object Combos {
         Combo("thunderhead", "Thunderhead", GUST, SPARK, Kind.ATTACK, "A storm cloud strikes every foe; your side moves first next round"),
         Combo("sandstorm", "Sandstorm", GUST, STONE, Kind.ATTACK, "Blinding sand hits every foe, keeps scouring them for 3 turns, and whips up a sandstorm"),
         Combo("toxic_gale", "Toxic Gale", GUST, VENOM, Kind.ATTACK, "A poisoned wind hits every foe, likely to poison"),
+        Combo("typhoon", "Typhoon", GUST, TIDE, Kind.ATTACK, "A whirling waterspout hits every foe, washes away their raised stats, and brings rain"),
+        Combo("nightwind", "Nightwind", GUST, SHADOW, Kind.ATTACK, "A howling dark wind hits every foe, saps their Attack, and may lull them to sleep"),
         Combo("black_lightning", "Black Lightning", SHADOW, SPARK, Kind.ATTACK, "Dark lightning: likely to land a critical hit, and may put the foe to sleep"),
         Combo("acid_rain", "Acid Rain", TIDE, VENOM, Kind.ATTACK, "A caustic downpour hits every foe, may poison, and eats away their Defense"),
         Combo("neurotoxin", "Neurotoxin", SPARK, VENOM, Kind.ATTACK, "A charged sting on one foe, likely to shock; hits far harder if it is already poisoned"),
