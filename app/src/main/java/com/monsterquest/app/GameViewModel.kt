@@ -311,6 +311,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         checkWhatsNew()
         viewModelScope.launch(Dispatchers.IO) {
             var widgetKey: Any? = null
+            var lockKey: Any? = null
             pendingSave.drop(1).collect {
                 repo.save(it)
                 // Keep the home-screen widget current when anything it shows changes.
@@ -318,6 +319,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 if (key != widgetKey) {
                     widgetKey = key
                     runCatching { com.monsterquest.app.widget.QuestWidget.refresh(getApplication()) }
+                }
+                // The lock screen widgets: the same, plus the session running and steps (by the hundred).
+                val lock = listOf(key, it.focus, com.monsterquest.app.widget.LockWidgetText.steps(it) / 100)
+                if (lock != lockKey) {
+                    lockKey = lock
+                    runCatching { com.monsterquest.app.widget.LockWidgets.refresh(getApplication()) }
                 }
             }
         }
@@ -406,7 +413,16 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         // Add today's gains (levels, XP, loot, healing, tasks) for tomorrow's morning recap.
         state = com.monsterquest.core.Recap.track(state, s, System.currentTimeMillis()).withJournal()
         pendingSave.value = s
-        if (walked > 0) rollSecretEncounter(walked.toInt())
+        if (walked > 0) {
+            if (batterySaver) {
+                val n = (s.stats.totalSteps - saverStartSteps).coerceAtLeast(0) / 10 * 10
+                if (n != lastWalkPill) {
+                    lastWalkPill = n
+                    com.monsterquest.app.walk.WalkService.steps(getApplication(), n.toInt())
+                }
+            }
+            rollSecretEncounter(walked.toInt())
+        }
     }
 
     // ---- secret walking encounters -------------------------------------------
@@ -432,6 +448,19 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private var secretMythic: EncounterType? = null
 
     private fun rollSecretEncounter(steps: Int) {
+        val before = secretAmbush
+        rollSecretEncounterInner(steps)
+        // Out walking with the phone locked: the Now Bar (and a buzz) says what leapt out.
+        val group = secretAmbush
+        if (before == null && group != null && batterySaver) {
+            val lead = group.first()
+            val what = secretThug?.let { "${it.name} and their crew jumped you" }
+                ?: ("A wild Lv ${lead.level} ${lead.species.name} leapt out" + if (group.size > 1) " with ${group.size - 1} more" else "")
+            com.monsterquest.app.walk.WalkService.ambushed(getApplication(), what)
+        }
+    }
+
+    private fun rollSecretEncounterInner(steps: Int) {
         val rng = kotlin.random.Random.Default
         // With the battery saver on, monsters and thugs notice you more often.
         val (bank, hit) = com.monsterquest.core.SecretEncounters.roll(secretBank, steps, rng, saver = batterySaver)
@@ -1381,8 +1410,36 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- battery saver -------------------------------------------------------
 
-    /** The screen is blacked out while the game keeps tracking walking (and monsters can find you). */
-    var batterySaver by mutableStateOf(false)
+    private var saverOn by mutableStateOf(false)
+
+    /**
+     * The screen is blacked out while the game keeps tracking walking (and monsters can find you).
+     * While it's on, a service keeps counting steps with the phone locked and shows the walk
+     * as a Live Update (the Now Bar on Samsung).
+     */
+    var batterySaver: Boolean
+        get() = saverOn
+        set(on) {
+            if (on == saverOn) return
+            saverOn = on
+            val app = getApplication<Application>()
+            if (on) {
+                saverStartSteps = state.stats.totalSteps
+                lastWalkPill = -1
+                com.monsterquest.app.walk.WalkService.start(app) { onStepCount(it) }
+            } else {
+                com.monsterquest.app.walk.WalkService.stop(app)
+            }
+        }
+
+    /** Total steps when the walk began, and the last count the pill showed (by tens). */
+    private var saverStartSteps = 0L
+    private var lastWalkPill = -1L
+
+    override fun onCleared() {
+        com.monsterquest.app.walk.WalkService.stop(getApplication())
+        super.onCleared()
+    }
 
     /** The battery saver was turned on by turning the phone upside down (so turning it upright ends it). */
     var saverByFlip by mutableStateOf(false)

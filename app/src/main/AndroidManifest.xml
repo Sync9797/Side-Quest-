@@ -12,6 +12,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Live Updates (Android 16+): the walk and phone-free timers as status bar chips and in the Now Bar. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <!-- Daily reminders: ring on time, and come back after a restart. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -112,6 +114,14 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Detects when the phone is unlocked during a phone-free focus session the user started." />
         </service>
+        <service
+            android:name=".walk.WalkService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Counts steps with the screen locked during a battery saver walk the user started, and shows its progress and in-game encounters." />
+        </service>
         <!-- Home-screen widget: reminders, calendar quests and to-dos. -->
         <receiver
             android:name=".widget.QuestWidgetReceiver"
@@ -123,6 +133,29 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/quest_widget_info" />
+        </receiver>
+        <!-- Small widgets for the lock screen (Samsung One UI and others) or the home screen. -->
+        <receiver
+            android:name=".widget.NextUpLockReceiver"
+            android:exported="true"
+            android:label="@string/lock_next_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/lock_next_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.StepsLockReceiver"
+            android:exported="true"
+            android:label="@string/lock_steps_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/lock_steps_info" />
         </receiver>
         <!-- In-game updates: hears how an install went (asks you to confirm, or says why it failed). -->
         <receiver

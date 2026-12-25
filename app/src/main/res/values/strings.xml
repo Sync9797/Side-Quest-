@@ -2,4 +2,8 @@
     <string name="app_name">Side Quest</string>
     <string name="widget_name">Side Quest</string>
     <string name="widget_description">Today\'s reminders, calendar quests and to-dos</string>
+    <string name="lock_next_name">Side Quest: Next up</string>
+    <string name="lock_next_description">Your next quest or reminder, or the phone-free session running. Fits the lock screen.</string>
+    <string name="lock_steps_name">Side Quest: Steps</string>
+    <string name="lock_steps_description">Today\'s steps. Fits the lock screen.</string>
 </resources>

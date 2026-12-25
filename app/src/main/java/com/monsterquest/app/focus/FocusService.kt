@@ -134,6 +134,8 @@ class FocusService : Service() {
         if (sessionId == null) return
         val phase = s.phaseAt(System.currentTimeMillis() + 1_000)
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        // The live countdown moves on to the next stretch.
+        runCatching { nm.notify(ONGOING_ID, ongoingNotification(endMs)) }
         val (title, text) = if (breakStarts) {
             handler.removeCallbacks(leaveCheck)
             "Break time: ${s.breakMin} min" to "Round ${phase.round} of ${s.rounds} done. Use your phone freely until ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(phase.endsMs))}."
@@ -182,14 +184,36 @@ class FocusService : Service() {
         super.onDestroy()
     }
 
-    private fun ongoingNotification(end: Long) =
-        NotificationCompat.Builder(this, ONGOING_CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_focus)
-            .setContentTitle("Phone-free session")
-            .setContentText("Stay in Side Quest until ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(end))}.")
-            .setOngoing(true)
-            .setContentIntent(openAppIntent(this))
-            .build()
+    /**
+     * The session as a Live Update (a status bar chip, and the Now Bar on Samsung): counting
+     * down the session, or a pomodoro's current round or break.
+     */
+    private fun ongoingNotification(end: Long): android.app.Notification {
+        val now = System.currentTimeMillis()
+        val s = session
+        val phase = s?.phaseAt(now)
+        val until = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(end))
+        val (title, text) = when {
+            s == null || !s.pomodoro || phase == null -> "Phone-free session" to "Stay in Side Quest until $until."
+            phase.onBreak -> "Break · round ${phase.round} of ${s.rounds} done" to "Use your phone freely. Round ${phase.round + 1} starts at ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(phase.endsMs))}."
+            else -> "Focus · round ${phase.round} of ${s.rounds}" to "Phone down. The pomodoro ends at $until."
+        }
+        return LiveUpdate.promote(
+            NotificationCompat.Builder(this, LIVE_CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_focus)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
+                // A live countdown to the end of this stretch.
+                .setWhen(phase?.endsMs ?: end)
+                .setShowWhen(true)
+                .setUsesChronometer(true)
+                .setChronometerCountDown(true)
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
+                .setContentIntent(openAppIntent(this)),
+        ).build()
+    }
 
     companion object {
         private const val EXTRA_ID = "id"
@@ -203,7 +227,7 @@ class FocusService : Service() {
 
         /** After a pomodoro break, time to get back into the game before the session fails. */
         const val BREAK_RETURN_GRACE_MS = 60_000L
-        private const val ONGOING_CHANNEL = "focus_ongoing"
+        private const val LIVE_CHANNEL = "focus_live"
         private const val RESULT_CHANNEL = "focus_result"
         private const val ONGOING_ID = 41
         private const val RESULT_ID = 42
@@ -250,7 +274,9 @@ class FocusService : Service() {
 
         private fun createChannels(context: Context) {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            nm.createNotificationChannel(NotificationChannel(ONGOING_CHANNEL, "Phone-free session", NotificationManager.IMPORTANCE_LOW))
+            // Live Updates can't use the quietest importance; this one stays silent by itself.
+            nm.createNotificationChannel(NotificationChannel(LIVE_CHANNEL, "Phone-free session", NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null); enableVibration(false) })
+            nm.deleteNotificationChannel("focus_ongoing")
             nm.createNotificationChannel(NotificationChannel(RESULT_CHANNEL, "Phone-free results", NotificationManager.IMPORTANCE_DEFAULT))
             nm.createNotificationChannel(NotificationChannel(PHASE_CHANNEL, "Pomodoro breaks", NotificationManager.IMPORTANCE_HIGH))
         }
