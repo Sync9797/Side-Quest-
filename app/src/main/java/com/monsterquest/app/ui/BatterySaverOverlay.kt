@@ -41,86 +41,99 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.monsterquest.app.GameViewModel
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import kotlinx.coroutines.delay
 import com.monsterquest.app.ui.art.GIcon
 import com.monsterquest.app.ui.art.GameIcon
 
-private val Dim = Color(0xFF3A4446)
-private val DimBright = Color(0xFF5E6B6D)
-
 /**
- * Battery saver: a pure black screen at minimum brightness (OLED pixels are
- * off) that keeps the screen awake so walking keeps being tracked.
- * Press and hold anywhere to unlock.
+ * Walking mode: the game keeps going in the background while you walk.
+ * Swipe home or lock the phone; a live notification (the Now Bar on Samsung)
+ * shows your steps this walk, and "Ambushed!" when a monster leaps out.
+ * This screen says so, with the walk so far, and ends the walk.
  */
 @Composable
 fun BatterySaverOverlay(vm: GameViewModel) {
     val activity = LocalContext.current as? Activity
-    DisposableEffect(activity) {
-        val window = activity?.window
-        val before = window?.attributes?.screenBrightness
-        window?.let {
-            it.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            it.attributes = it.attributes.apply { screenBrightness = 0.01f }
-            WindowCompat.getInsetsController(it, it.decorView).apply {
-                hide(WindowInsetsCompat.Type.systemBars())
-                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            }
-        }
-        onDispose {
-            window?.let {
-                it.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                it.attributes = it.attributes.apply {
-                    screenBrightness = before ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-                }
-                WindowCompat.getInsetsController(it, it.decorView).show(WindowInsetsCompat.Type.systemBars())
-            }
+    val context = LocalContext.current
+    // Back steps out of the game instead of closing it (closing would end the walk).
+    BackHandler { activity?.moveTaskToBack(true) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(1_000)
         }
     }
-    // Back doesn't leave the saver screen by accident; press and hold to unlock.
-    BackHandler {}
-    val pulse by rememberInfiniteTransition(label = "saver").animateFloat(
-        initialValue = 0.4f,
+    val pulse by rememberInfiniteTransition(label = "walk").animateFloat(
+        initialValue = 0.55f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1600), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(1100), RepeatMode.Reverse),
         label = "pulse",
     )
     val s = vm.state
-    // A rare visitor on its way finds you first.
-    val visitor = com.monsterquest.core.GameEngine.activeVisitors(s, System.currentTimeMillis()).firstOrNull()
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color.Black)
-            .pointerInput(Unit) {
-                detectTapGestures(onLongPress = { vm.batterySaver = false })
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            GIcon(GameIcon.MOON, Modifier.size(40.dp).alpha(pulse), DimBright)
-            Spacer(Modifier.height(12.dp))
-            Text("Battery saver", color = DimBright, fontSize = 18.sp)
-            Text("%,d steps today".format(s.stepsToday), color = Dim, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
-            Text(
-                visitor?.let { "A rare ${it.species.name} is out looking for you" } ?: "Monsters may find you as you walk",
-                color = if (visitor != null) DimBright else Dim,
-                fontSize = 14.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 24.dp),
-            )
+    val visitor = com.monsterquest.core.GameEngine.activeVisitors(s, now).firstOrNull()
+    val walked = ((now - com.monsterquest.app.walk.WalkService.startMs) / 60_000).coerceAtLeast(0)
+    Surface(Modifier.fillMaxSize().testTag("walking_mode"), color = MaterialTheme.colorScheme.background) {
+        Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), contentAlignment = Alignment.Center) {
+            Column(Modifier.widthIn(max = 480.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                GIcon(GameIcon.WALK, Modifier.size(64.dp).alpha(pulse), Mint)
+                Spacer(Modifier.height(12.dp))
+                Text("Walking mode", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "%,d steps this walk · %d min".format(vm.walkSteps, walked),
+                    fontSize = 16.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+                Spacer(Modifier.height(20.dp))
+                Text(
+                    "Swipe home or lock your phone and start walking. The game keeps going in the background: your steps show in the live notification (the Now Bar on Samsung), and if a monster leaps out it changes to Ambushed! and the phone buzzes. Tap it to fight.",
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                visitor?.let {
+                    Text(
+                        "A rare ${it.species.name} is out looking for you.",
+                        textAlign = TextAlign.Center,
+                        color = Gold,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(top = 10.dp),
+                    )
+                }
+                Spacer(Modifier.height(20.dp))
+                Button(onClick = { activity?.moveTaskToBack(true) }, modifier = Modifier.fillMaxWidth().testTag("walk_go_home")) { Text("Go to home screen") }
+                OutlinedButton(onClick = { vm.batterySaver = false }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).testTag("walk_end")) { Text("End walk") }
+                Text(
+                    com.monsterquest.app.walk.WalkService.diagnose(context),
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 14.dp).testTag("walk_status"),
+                )
+                if (vm.saverByFlip) {
+                    Text("Turn your phone upright to end the walk.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
         }
-        Text(
-            if (vm.saverByFlip) "Turn your phone upright to return, or press and hold" else "Press and hold anywhere to unlock",
-            color = Dim,
-            fontSize = 13.sp,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp),
-        )
     }
 }
 
 /**
  * Watches which way the phone faces while the map is open. Holding it upside
- * down (top pointing at the ground) for a moment turns on the battery saver;
+ * down (top pointing at the ground) for a moment turns on walking mode;
  * turning it back upright turns it off. Uses the gravity sensor (gyroscope and
  * accelerometer fused), or the plain accelerometer on phones without one.
  */

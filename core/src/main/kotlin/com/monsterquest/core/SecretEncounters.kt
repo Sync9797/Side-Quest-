@@ -11,7 +11,7 @@ import kotlin.random.Random
 object SecretEncounters {
     const val STEPS = 50
     const val CHANCE = 0.25
-    /** With the battery saver on (phone face-down in a pocket), monsters and thugs notice you more. */
+    /** With walking mode on (phone face-down in a pocket), monsters and thugs notice you more. */
     const val SAVER_CHANCE = 0.4
     /** Share of surprise attacks that are a thug and their crew (once you have a monster to fight with). */
     const val THUG_SHARE = 0.2

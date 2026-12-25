@@ -178,7 +178,7 @@ fun MapScreen(
         return
     }
 
-    // The full Today page covers the map: location pauses then (unless the battery saver walk is on).
+    // The full Today page covers the map: location pauses then (unless the walking mode walk is on).
     val hidden = sheet.level == SheetLevel.FULL
     if (!hidden || vm.batterySaver) TrackLocation(context, vm.state.settings.batterySaverGps || vm.batterySaver, vm::onLocation)
     // Secret walking encounters only happen while the map is showing.
@@ -598,7 +598,7 @@ private fun WeatherDialog(vm: GameViewModel, now: Long, onDismiss: () -> Unit) {
                 } else {
                     com.monsterquest.core.WeatherEvent.of(w.kind)?.let { e ->
                         Text("${e.label}! ${e.text}", color = Gold, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                        Text("Its type surges (x${com.monsterquest.core.WeatherEvent.SURGE} more), and once a day it sends a rare visitor to find you on a battery-saver walk.", fontSize = 12.sp)
+                        Text("Its type surges (x${com.monsterquest.core.WeatherEvent.SURGE} more), and once a day it sends a rare visitor to find you on a walk in walking mode.", fontSize = 12.sp)
                     }
                     val wanted = com.monsterquest.core.Wanted.boostedBy(vm.state, w.kind)
                     if (wanted.isNotEmpty()) {
@@ -690,7 +690,7 @@ internal fun TrackLocation(context: Context, batterySaver: Boolean = false, onLo
             providers.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
                 .maxByOrNull { it.time }
                 ?.let { onLocation(it.latitude, it.longitude, null) }
-            // Every second while you play; slow and cheap with the battery saver.
+            // Every second while you play; slow and cheap with walking mode.
             val (interval, distance) = if (batterySaver) 20_000L to 25f else 1_000L to 0f
             providers.forEach { lm.requestLocationUpdates(it, interval, distance, listener, Looper.getMainLooper()) }
         } catch (e: SecurityException) {
@@ -834,7 +834,7 @@ internal fun WalkHereButton(vm: GameViewModel, lat: Double, lon: Double, label: 
 /**
  * Food set out, over the map: the food (moving as in the Bag), a countdown
  * that ticks each second with a bar draining toward the end, and who it draws.
- * Food only works on battery-saver walks, so it says so when the saver is off.
+ * Food only works on walks in walking mode, so it says so when the saver is off.
  */
 @Composable
 private fun FoodBanner(vm: GameViewModel, food: com.monsterquest.core.Item, modifier: Modifier) {
@@ -854,7 +854,7 @@ private fun FoodBanner(vm: GameViewModel, food: com.monsterquest.core.Item, modi
             .clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
             .border(1.dp, tint.copy(alpha = 0.8f), RoundedCornerShape(14.dp))
-            .clickable { vm.toast("${food.label} is out: monsters that eat it are far likelier to find you on battery-saver walks. ${foodEatersText(vm.state, food)}") }
+            .clickable { vm.toast("${food.label} is out: monsters that eat it are far likelier to find you on walks in walking mode. ${foodEatersText(vm.state, food)}") }
             .padding(horizontal = 10.dp, vertical = 8.dp)
             .testTag("food-banner"),
     ) {
@@ -875,7 +875,7 @@ private fun FoodBanner(vm: GameViewModel, food: com.monsterquest.core.Item, modi
             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
         )
         if (!vm.batterySaver) {
-            Text("Turn on the battery saver and walk to draw them", fontSize = 11.sp, color = HpYellow)
+            Text("Turn on walking mode and walk to draw them", fontSize = 11.sp, color = HpYellow)
         }
     }
 }

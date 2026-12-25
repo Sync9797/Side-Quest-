@@ -16,7 +16,7 @@ class VisitorsTest {
         val done = GameEngine.resolveFocus(started, success = true, rng = Random(2))
         val v = done.state.visitors.single()
         assertTrue(v.species.rarity >= Rarity.RARE)
-        assertTrue("battery saver" in done.message, done.message)
+        assertTrue("walking mode" in done.message, done.message)
         // A shorter session doesn't.
         val short = GameEngine.resolveFocus(GameEngine.startFocus(base, 90, 0, Random(1)).state, success = true, rng = Random(2))
         assertTrue(short.state.visitors.isEmpty())

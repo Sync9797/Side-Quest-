@@ -294,7 +294,7 @@ fun StoreScreen(vm: GameViewModel) {
     val food: @Composable () -> Unit = {
         SectionTitle("Food")
         Text(
-            "Set food out from the Bag, turn on the battery saver and go for a walk: for 30 minutes the monsters that find you are far likelier to be ones that eat it.",
+            "Set food out from the Bag, turn on walking mode and go for a walk: for 30 minutes the monsters that find you are far likelier to be ones that eat it.",
             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         com.monsterquest.core.Foods.all.forEach { FoodStoreCard(vm, it) }

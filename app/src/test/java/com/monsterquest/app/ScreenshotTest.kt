@@ -510,7 +510,7 @@ abstract class ScreenshotBase(private val device: String) {
         shot("60_map_food", advanceMs = 1_300) { AppRoot(v, Tab.MAP) }
         rule.onNodeWithTag("food-banner").assertExists()
         rule.onNodeWithText("Gourmet Fresh Fish is out").assertExists()
-        rule.onNodeWithText("Turn on the battery saver and walk to draw them").assertExists()
+        rule.onNodeWithText("Turn on walking mode and walk to draw them").assertExists()
         rule.onNode(androidx.compose.ui.test.hasTestTag("food-banner") and androidx.compose.ui.test.hasText(" left", substring = true)).assertExists()
     }
 
@@ -974,6 +974,8 @@ abstract class ScreenshotBase(private val device: String) {
         v.batterySaver = true
         v.saverByFlip = true
         shot("17_battery_saver") { AppRoot(v, Tab.MAP) }
+        rule.onNodeWithText("Walking mode").assertExists()
+        rule.onNodeWithTag("walk_end").assertExists()
     }
 
     /** Mid-animation: attacks in flight, the attacker ringed, the turn order strip. */

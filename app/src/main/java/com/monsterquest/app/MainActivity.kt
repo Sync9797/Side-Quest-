@@ -73,8 +73,11 @@ class MainActivity : ComponentActivity() {
         if (vm.state.focus != null && !screenOn && !isChangingConfigurations) {
             FocusService.screenLocked(this)
             moveTaskToBack(true)
-        } else if (vm.batterySaver && !screenOn && !isChangingConfigurations) {
-            // The same for a battery saver walk, so its steps and any ambush show on the lock screen.
+        }
+        // Walking mode runs on in the background: make sure its tracker (and pill) is up.
+        if (vm.batterySaver) vm.ensureWalkTracker()
+        if (vm.state.focus == null && vm.batterySaver && !screenOn && !isChangingConfigurations) {
+            // The same for a walking mode walk, so its steps and any ambush show on the lock screen.
             moveTaskToBack(true)
         }
         super.onStop()

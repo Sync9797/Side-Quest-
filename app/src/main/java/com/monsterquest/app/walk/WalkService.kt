@@ -24,7 +24,7 @@ import com.monsterquest.app.focus.LiveUpdate
 import java.util.Locale
 
 /**
- * Runs while the battery saver walk is on, so you can lock the phone:
+ * Runs while the walking mode walk is on, so you can lock the phone:
  * - keeps counting steps (the phone's step counter) and hands them to the
  *   game, so monsters can still find you with the screen off;
  * - shows the walk as a Live Update (a status bar chip, and the Now Bar on
@@ -37,10 +37,17 @@ class WalkService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        createChannels(this)
-        val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
-        ServiceCompat.startForeground(this, ONGOING_ID, notification(this, status), type)
-        startCounting()
+        try {
+            createChannels(this)
+            val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
+            ServiceCompat.startForeground(this, ONGOING_ID, notification(this, status), type)
+            serviceUp = true
+            lastError = null
+            startCounting()
+        } catch (e: Exception) {
+            lastError = "Couldn't start: ${e.javaClass.simpleName} ${e.message.orEmpty()}".trim()
+            stopSelf()
+        }
         return START_NOT_STICKY
     }
 
@@ -65,6 +72,7 @@ class WalkService : Service() {
     }
 
     override fun onDestroy() {
+        serviceUp = false
         listener?.let { (getSystemService(SENSOR_SERVICE) as SensorManager).unregisterListener(it) }
         listener = null
         super.onDestroy()
@@ -87,13 +95,51 @@ class WalkService : Service() {
 
         @Volatile private var status = Status()
         @Volatile private var running = false
+        @Volatile private var serviceUp = false
+        @Volatile private var lastError: String? = null
 
         fun start(context: Context, sink: (Long) -> Unit) {
             stepSink = sink
             status = Status()
             running = true
-            runCatching { ContextCompat.startForegroundService(context, Intent(context, WalkService::class.java)) }
+            launch(context)
         }
+
+        private fun launch(context: Context) {
+            runCatching { ContextCompat.startForegroundService(context, Intent(context, WalkService::class.java)) }
+                .onFailure { lastError = "Couldn't start: ${it.javaClass.simpleName} ${it.message.orEmpty()}".trim() }
+        }
+
+        /** Walking mode is on but the tracker isn't running (it was stopped): start it again. */
+        fun ensure(context: Context, sink: (Long) -> Unit) {
+            if (running && serviceUp) return
+            stepSink = sink
+            running = true
+            launch(context)
+        }
+
+        /** When the walk began. */
+        val startMs: Long get() = status.startMs
+
+        /**
+         * What's going on with the pill, in a line: running or not (and why), and whether
+         * Android shows it as a live notification (Android 16) or a plain one.
+         */
+        fun diagnose(context: Context): String {
+            if (!serviceUp) return lastError ?: "The background tracker isn't running."
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val n = runCatching { nm.activeNotifications.firstOrNull { it.id == ONGOING_ID }?.notification }.getOrNull()
+                ?: return "Tracking in the background, but its notification isn't showing (are notifications on for Side Quest?)."
+            val promoted = n.flags and FLAG_PROMOTED_ONGOING != 0
+            return when {
+                promoted -> "Tracking in the background, shown as a live notification."
+                Build.VERSION.SDK_INT >= 36 -> "Tracking in the background, shown as a plain notification (Android didn't make it live: check Live notification settings)."
+                else -> "Tracking in the background, shown as a notification."
+            }
+        }
+
+        /** Notification.FLAG_PROMOTED_ONGOING (Android 16). */
+        private const val FLAG_PROMOTED_ONGOING = 0x00040000
 
         fun stop(context: Context) {
             running = false
@@ -148,7 +194,7 @@ class WalkService : Service() {
         private fun notification(context: Context, s: Status) = LiveUpdate.promote(
             NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_focus)
-                .setContentTitle(if (s.ambush != null) "Ambushed!" else "Battery saver walk")
+                .setContentTitle(if (s.ambush != null) "Ambushed!" else "Walking mode")
                 .setContentText(
                     s.ambush?.let { "$it. Open Side Quest to fight." }
                         ?: (String.format(Locale.US, "%,d steps this walk", s.steps) + " · no monsters yet"),
@@ -178,7 +224,7 @@ class WalkService : Service() {
         private fun createChannels(context: Context) {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             // Live Updates can't use the quietest importance; this one stays silent by itself.
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Battery saver walk", NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null); enableVibration(false) })
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Walking mode", NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null); enableVibration(false) })
             nm.createNotificationChannel(NotificationChannel(ALERT_CHANNEL, "Ambushes on a walk", NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true) })
         }
     }

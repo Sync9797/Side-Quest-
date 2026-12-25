@@ -329,7 +329,7 @@ fun SettingsScreen(vm: GameViewModel, initialHelp: Boolean = false, onClose: () 
                     prefs.reducedEffects,
                 ) { on -> vm.updateSettings { it.copy(reducedEffects = on) } }
                 ToggleRow(
-                    "Battery saver when upside down",
+                    "Walking mode when upside down",
                     "On the map, hold your phone upside down (at your side or in a pocket) and the screen goes dark while the game keeps tracking. Turn it upright to return.",
                     prefs.flipBatterySaver,
                 ) { on -> vm.updateSettings { it.copy(flipBatterySaver = on) } }
@@ -345,11 +345,11 @@ fun SettingsScreen(vm: GameViewModel, initialHelp: Boolean = false, onClose: () 
                 ) { on -> vm.updateSettings { it.copy(liveWeather = on) } }
                 ToggleRow(
                     "Vibrate for wild encounters",
-                    "Three buzzes when a wild monster finds you while you walk with the battery saver on (the battery button at the top).",
+                    "Three buzzes when a wild monster finds you while you walk in walking mode (the walker button at the top).",
                     prefs.vibrateOnSpawn,
                 ) { on -> vm.updateSettings { it.copy(vibrateOnSpawn = on) } }
                 ToggleRow(
-                    "Battery saver GPS",
+                    "Walking mode GPS",
                     "Checks your location less often. The map and GPS step counting update more slowly.",
                     prefs.batterySaverGps,
                 ) { on -> vm.updateSettings { it.copy(batterySaverGps = on) } }

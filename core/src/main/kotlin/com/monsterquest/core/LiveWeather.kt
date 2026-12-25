@@ -100,7 +100,7 @@ enum class WeatherEvent(val label: String, val weather: LiveWeather, val element
         /**
          * Starts [event] for today if it hasn't happened yet: a rare visitor of
          * its type (Epic or rarer when one fits your level) finds you on your
-         * next battery-saver walk within [GameEngine.VISITOR_TTL_MS].
+         * next walk in walking mode within [GameEngine.VISITOR_TTL_MS].
          */
         fun trigger(state: GameState, event: WeatherEvent, nowMs: Long, epochDay: Long, rng: kotlin.random.Random): Update? {
             if (state.weatherEventDays[event.name] == epochDay) return null
@@ -108,7 +108,7 @@ enum class WeatherEvent(val label: String, val weather: LiveWeather, val element
             val s = GameEngine.addVisitor(state, v, nowMs).copy(weatherEventDays = state.weatherEventDays + (event.name to epochDay))
             return Update(
                 s,
-                "${event.label}! ${event.text} A rare ${v.species.name} (Lv ${v.level}) is out in it: turn on the battery saver and walk within " +
+                "${event.label}! ${event.text} A rare ${v.species.name} (Lv ${v.level}) is out in it: turn on walking mode and walk within " +
                     "${GameEngine.VISITOR_TTL_MS / 3_600_000} hours to meet it.",
             )
         }

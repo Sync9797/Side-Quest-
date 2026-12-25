@@ -309,7 +309,7 @@ val POMODORO_ROUNDS = listOf(2, 3, 4)
 
 /**
  * A rare monster on its way to you (after a two-hour phone-free session or a
- * weather event): it's the next one to find you on a battery-saver walk, if
+ * weather event): it's the next one to find you on a walk in walking mode, if
  * that happens within [GameEngine.VISITOR_TTL_MS], and it's easier to tame.
  */
 @Serializable

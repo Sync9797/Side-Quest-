@@ -1916,7 +1916,7 @@ object GameEngine {
 
     // ---- rare visitors --------------------------------------------------------
 
-    /** A rare visitor waits this long for your next battery-saver walk. */
+    /** A rare visitor waits this long for your next walk in walking mode. */
     const val VISITOR_TTL_MS = 2 * 60 * 60_000L
 
     /** Taming odds against a rare visitor are this much better. */
@@ -2180,10 +2180,10 @@ object GameEngine {
                 val spare = Torches.spareText(s, FOCUS_JACKPOT_TORCHES)
                 s = Torches.add(s, FOCUS_JACKPOT_TORCHES, reward = true)
                 msg.append(" +$FOCUS_JACKPOT_TORCHES torches for the dungeons$spare.")
-                // A rare monster heads your way: it finds you on your next battery-saver walk.
+                // A rare monster heads your way: it finds you on your next walk in walking mode.
                 rareVisitor(s, nowMsForVisitor(f), rng)?.let { v ->
                     s = addVisitor(s, v, nowMsForVisitor(f))
-                    msg.append(" A rare ${v.species.name} (Lv ${v.level}) is out looking for you: turn on the battery saver and walk within ${VISITOR_TTL_MS / 3_600_000} hours to meet it.")
+                    msg.append(" A rare ${v.species.name} (Lv ${v.level}) is out looking for you: turn on walking mode and walk within ${VISITOR_TTL_MS / 3_600_000} hours to meet it.")
                 }
             }
             // Mood Crystals (personality rerolls) only come from hour-plus sessions.

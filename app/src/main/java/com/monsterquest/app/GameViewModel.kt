@@ -462,11 +462,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun rollSecretEncounterInner(steps: Int) {
         val rng = kotlin.random.Random.Default
-        // With the battery saver on, monsters and thugs notice you more often.
+        // With walking mode on, monsters and thugs notice you more often.
         val (bank, hit) = com.monsterquest.core.SecretEncounters.roll(secretBank, steps, rng, saver = batterySaver)
         secretBank = bank
         val now = System.currentTimeMillis()
-        // Wild monsters only find you while the battery saver is on (you're out walking, phone away).
+        // Wild monsters only find you while walking mode is on (you're out walking, phone away).
         if (!hit || !batterySaver || !state.settings.ambushes || battle != null || secretAmbush != null || tooFast(now)) return
         resumeSaverAfterBattle = true
         if (state.focus != null || state.monsters.isEmpty() || now - lastBattleEndMs < com.monsterquest.core.SecretEncounters.COOLDOWN_MS) return
@@ -1431,6 +1431,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 com.monsterquest.app.walk.WalkService.stop(app)
             }
         }
+
+    /** Steps since walking mode came on. */
+    val walkSteps: Long get() = (state.stats.totalSteps - saverStartSteps).coerceAtLeast(0)
+
+    /** Walking mode is on: make sure its background tracker is running (it could have been stopped). */
+    fun ensureWalkTracker() {
+        if (batterySaver) com.monsterquest.app.walk.WalkService.ensure(getApplication()) { onStepCount(it) }
+    }
 
     /** Total steps when the walk began, and the last count the pill showed (by tens). */
     private var saverStartSteps = 0L

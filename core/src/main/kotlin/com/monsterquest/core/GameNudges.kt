@@ -73,7 +73,7 @@ object GameNudges {
             out += Nudge(
                 "vis:${v.id}", at,
                 "A rare ${v.species.name} is waiting",
-                "Only ${VISITOR_WARNING_MS / 60_000} minutes left: turn on the battery saver and go for a walk to meet it.",
+                "Only ${VISITOR_WARNING_MS / 60_000} minutes left: turn on walking mode and go for a walk to meet it.",
             )
         }
         if (state.eggs.any { it.ready }) {

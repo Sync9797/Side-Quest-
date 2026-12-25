@@ -124,7 +124,7 @@ fun SmallButton(
 
 /**
  * The top bar: your level (with its star and a thin XP bar), gold and torches
- * as compact pills on the left, and the battery saver and settings buttons
+ * as compact pills on the left, and walking mode and settings buttons
  * together on the right. It keeps a fixed spacing, so it doesn't stretch out
  * on a wide foldable screen.
  */
@@ -188,8 +188,8 @@ fun ResourceHeader(
         }
         Spacer(Modifier.weight(1f))
         if (onSaver != null) {
-            androidx.compose.material3.IconButton(onClick = onSaver, modifier = Modifier.semantics { contentDescription = "Battery saver" }) {
-                com.monsterquest.app.ui.art.GIcon(GameIcon.BATTERY, Modifier.size(22.dp), if (saverOn) Mint else MaterialTheme.colorScheme.onSurfaceVariant)
+            androidx.compose.material3.IconButton(onClick = onSaver, modifier = Modifier.semantics { contentDescription = "Walking mode" }) {
+                com.monsterquest.app.ui.art.GIcon(GameIcon.WALK, Modifier.size(22.dp), if (saverOn) Mint else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         if (onSettings != null) {
