@@ -300,6 +300,10 @@ fun SettingsScreen(vm: GameViewModel, initialHelp: Boolean = false, onClose: () 
                 }
             }
 
+            // ---- Lock screen ----
+            SectionTitle("Lock screen")
+            LockScreenStatus()
+
             // ---- Performance ----
             SectionTitle("Performance")
             GameCard {
