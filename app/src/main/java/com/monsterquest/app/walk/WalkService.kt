@@ -71,7 +71,7 @@ class WalkService : Service() {
     }
 
     /** What the pill shows. */
-    data class Status(val steps: Int = 0, val ambush: String? = null)
+    data class Status(val steps: Int = 0, val ambush: String? = null, val startMs: Long = System.currentTimeMillis())
 
     companion object {
         private const val CHANNEL = "walk_live"
@@ -153,7 +153,12 @@ class WalkService : Service() {
                     s.ambush?.let { "$it. Open Side Quest to fight." }
                         ?: (String.format(Locale.US, "%,d steps this walk", s.steps) + " · no monsters yet"),
                 )
-                .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+                // Built like the phone-free timer (which the Now Bar does take): a live clock, here
+                // counting up how long you've been walking.
+                .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
+                .setWhen(s.startMs)
+                .setShowWhen(true)
+                .setUsesChronometer(true)
                 .setOnlyAlertOnce(true)
                 .setSilent(true)
                 .setContentIntent(openApp(context)),
