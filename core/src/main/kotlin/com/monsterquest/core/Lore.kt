@@ -154,7 +154,7 @@ object Lore {
         "abyss_kraken" to "It rules the deepest trenches of the sea. Its tentacles can drag ships beneath the waves.",
         "miasma_hydra" to "A many-headed serpent of poison mist. Cut off one head and two more grow back.",
         "dread_lich" to "An ancient sorcerer who cheated death. Its very presence drains the will to fight.",
-        "worldroot_colossus" to "Its roots hold the world together. Legends say forests grow wherever it has walked.",
+        "worldroot_colossus" to "Its roots hold the world together. Under its bark the old wood smoulders with a green breath, and forests grow wherever it has walked.",
         // The hidden line
         "murklet" to "A blob of living water. Look closely and something small is curled up inside it.",
         "cinderwrithe" to "Molten slime with a young dragon coiled inside, its eyes glowing through the goo.",

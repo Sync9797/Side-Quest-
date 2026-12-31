@@ -118,6 +118,8 @@ fun MonsterArt(
     /** 0 to 1: how white it glows (an evolution's flickering silhouette). */
     whiteness: Float = 0f,
 ) {
+    // Hand-drawn pictures load from the app (in case nothing has set it up yet).
+    ArtImages.init(androidx.compose.ui.platform.LocalContext.current)
     ArtCanvas(modifier.idleMotion(species, idle && !dim && !silhouette), "monster:${species.id}:$dim:$silhouette:$shiny", whiteness) { c, w, h ->
         if (silhouette) {
             // Draw normally into a layer, then flood everything drawn with one dark color.

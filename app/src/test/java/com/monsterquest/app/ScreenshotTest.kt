@@ -945,6 +945,28 @@ abstract class ScreenshotBase(private val device: String) {
         })
     }
 
+    /** WorldRoot, the Earth legendary, in its hand-drawn art: as it is, shiny and unseen, then in a fight. */
+    @Test fun worldRoot() {
+        val sp = Bestiary.get("worldroot_colossus")
+        check(sp.name == "WorldRoot") { sp.name }
+        shot("15b_worldroot", content = onBackground {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(12.dp)) {
+                MonsterArt(sp, androidx.compose.ui.Modifier.size(300.dp))
+                androidx.compose.foundation.layout.Row {
+                    MonsterArt(sp, androidx.compose.ui.Modifier.size(150.dp), shiny = true)
+                    MonsterArt(sp, androidx.compose.ui.Modifier.size(150.dp), silhouette = true)
+                }
+            }
+        })
+    }
+
+    @Test fun worldRootBattle() {
+        val v = vm()
+        v.debugSecretAmbush(listOf(Monster.create(Bestiary.get("worldroot_colossus"), 30, Random(5))))
+        v.startSecretAmbush()
+        shot("15c_worldroot_battle", advanceMs = 2_500) { AppRoot(v) }
+    }
+
     /** The five newest evolution lines, first form to final form. */
     @Test fun newMonsters() {
         shot("15_new_monsters", content = onBackground {

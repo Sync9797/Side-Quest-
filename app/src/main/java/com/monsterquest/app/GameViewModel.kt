@@ -307,6 +307,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        // Hand-drawn monster art loads from the app's resources.
+        com.monsterquest.app.ui.art.ArtImages.init(app)
         checkForUpdate()
         checkWhatsNew()
         viewModelScope.launch(Dispatchers.IO) {

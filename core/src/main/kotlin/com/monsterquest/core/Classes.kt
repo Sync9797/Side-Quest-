@@ -399,7 +399,7 @@ object MonsterTraits {
         "Abyss Kraken" to Trait.MENACE,
         "Miasma Hydra" to Trait.REGENERATION,
         "Dread Lich" to Trait.WAKEFUL,           // the undead don't sleep
-        "Worldroot Colossus" to Trait.THICK_HIDE,
+        "WorldRoot" to Trait.THICK_HIDE,
     )
 
     /** The skill this species had before skills were rolled (monsters from older saves keep it). Hounds and wolves lead packs. */
@@ -456,7 +456,7 @@ object MonsterTraits {
         "Abyss Kraken" to listOf(Trait.STORMCALLER to 3, Trait.SNARE_AURA to 1, Trait.MENACE to 1),                 // tentacles hold on
         "Miasma Hydra" to listOf(Trait.SPORE_COAT to 3, Trait.REGENERATION to 2, Trait.OVERBEARING to 1),
         "Dread Lich" to listOf(Trait.OVERBEARING to 3, Trait.WAKEFUL to 3),
-        "Worldroot Colossus" to listOf(Trait.SUNBRINGER to 3, Trait.STALWART to 1, Trait.THICK_HIDE to 1),
+        "WorldRoot" to listOf(Trait.SUNBRINGER to 3, Trait.STALWART to 1, Trait.THICK_HIDE to 1),
     )
 
     /** What [species]'s line can roll, with weights (a line with no pool keeps its fixed skill). */

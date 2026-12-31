@@ -376,7 +376,7 @@ object Bestiary {
         add(single("abyss_kraken", "Abyss Kraken", Element.WATER, Rarity.LEGENDARY, StatBlock(80, 24, 22, 18, 12), "Maelstrom", SkillKind.MAGICAL, 58, true))
         add(single("miasma_hydra", "Miasma Hydra", Element.GAS, Rarity.LEGENDARY, StatBlock(86, 23, 22, 21, 10), "Nine Venoms", SkillKind.MAGICAL, 58, true))
         add(single("dread_lich", "Dread Lich", Element.CORRUPT, Rarity.LEGENDARY, StatBlock(70, 14, 28, 18, 16), "Death Knell", SkillKind.MAGICAL, 62, true))
-        add(single("worldroot_colossus", "Worldroot Colossus", Element.EARTH, Rarity.LEGENDARY, StatBlock(88, 26, 16, 24, 8), "Worldsplitter", SkillKind.PHYSICAL, 60, true))
+        add(single("worldroot_colossus", "WorldRoot", Element.EARTH, Rarity.LEGENDARY, StatBlock(88, 26, 16, 24, 8), "Worldsplitter", SkillKind.PHYSICAL, 60, true))
     }.map { sp -> evolvedNames[sp.id]?.let { sp.copy(name = it) } ?: sp }
         .map { sp -> dualTypes[sp.id]?.let { sp.copy(secondary = it) } ?: sp }
 

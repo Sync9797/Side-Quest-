@@ -1487,7 +1487,7 @@ private fun bossBody(index: Int, color: Int): List<LPart> {
             LPart("M99 57L80 93H96L78 125L113 84H95L111 57M301 57L320 93H304L322 125L287 84H305L289 57", fill = Argb.hex("c0f1e9")),
         )
         6 -> listOf(
-            // Worldroot Colossus: a stone giant with a forest growing from its shoulders.
+            // WorldRoot (drawn in code only if its picture can't load): a stone giant with a forest growing from its shoulders.
             LPart("M160 100L140 62L120 50M140 62L146 34M240 100L260 62L280 50M260 62L254 34", stroke = Argb.hex("7a5236"), w = 8f),
             LPart("M104 50A18 14 0 1 1 140 50A18 14 0 1 1 104 50Z", fill = C),
             LPart("M134 30A13 10 0 1 1 160 30A13 10 0 1 1 134 30Z", fill = C),
@@ -1538,7 +1538,11 @@ private fun drawLegendary(c: Canvas, w: Float, h: Float, sp: Species, dim: Boole
     }
     ArtPainter.fill(c, "M120 237A80 10 0 1 1 280 237A80 10 0 1 1 120 237Z", Argb.hex("081315"))
     if (!dim) ArtPainter.runeCircle(c, 200f, 237f, 104f, 13f, GOLD, 0.55f, glyphs = 18)
-    for (part in bossBody(legendaryIndex(sp.id), color)) {
+    // Hand-drawn art where there is some (WorldRoot); otherwise the shapes below.
+    val picture = ArtImages.forSpecies(sp.id)
+    if (picture != null) {
+        ArtImages.draw(c, picture, android.graphics.RectF(78f, 4f, 322f, 242f), dim, shiny, color)
+    } else for (part in bossBody(legendaryIndex(sp.id), color)) {
         part.fill?.let { ArtPainter.fill(c, part.d, it, part.alpha) }
         part.stroke?.let { ArtPainter.stroke(c, part.d, it, part.w, part.alpha) }
     }
