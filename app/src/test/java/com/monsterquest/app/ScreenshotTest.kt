@@ -964,6 +964,7 @@ abstract class ScreenshotBase(private val device: String) {
         val v = vm()
         v.debugSecretAmbush(listOf(Monster.create(Bestiary.get("worldroot_colossus"), 30, Random(5))))
         v.startSecretAmbush()
+        v.chooseLead(null)
         shot("15c_worldroot_battle", advanceMs = 2_500) { AppRoot(v) }
     }
 
