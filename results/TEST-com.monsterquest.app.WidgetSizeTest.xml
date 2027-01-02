@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.monsterquest.app.WidgetSizeTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2027-01-02T01:28:08.317Z" hostname="runnervmdxvd2" time="0.003">
+  <properties/>
+  <testcase name="dateCardOnlyWhenItFitsOtherwiseTheList" classname="com.monsterquest.app.WidgetSizeTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
