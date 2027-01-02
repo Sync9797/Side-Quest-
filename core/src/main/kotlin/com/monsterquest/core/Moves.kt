@@ -1,5 +1,7 @@
 package com.monsterquest.core
 
+import kotlin.math.roundToInt
+
 /**
  * Status conditions. Each one also makes the monster easier to tame, and
  * each weakens it while it lasts: a burn cuts Attack, a shock halves Speed,
@@ -541,8 +543,59 @@ object Moves {
 
     private val byId = all.associateBy { it.id }
 
-    fun get(id: String): Move = byId.getValue(id)
-    fun find(id: String): Move? = byId[id]
+    fun get(id: String): Move = byId[id] ?: signatures.getValue(id).second
+    fun find(id: String): Move? = byId[id] ?: signatures[id]?.second
+
+    // ---- signature moves -------------------------------------------------------
+
+    /**
+     * Every species' own move (its [Species.special]): same-type, always hits
+     * true, with a touch of its type. A line's later forms keep the earlier
+     * forms' moves. Legendaries and mythics know theirs from level 1.
+     */
+    private val signatures: Map<String, Pair<Int, Move>> by lazy {
+        // The hidden line has signature moves of its own already (see Mythic.SIGNATURES).
+        Bestiary.all.associate { sp -> signatureId(sp) to buildSignature(sp) }
+    }
+
+    fun signatureId(species: Species) = "sig_${species.id}"
+
+    /** The species' signature move and the level it's learned at. */
+    fun signature(species: Species): Pair<Int, Move>? = signatures[signatureId(species)]
+
+    /** Signature moves a species knows: its own and its earlier forms'. */
+    fun signaturesFor(species: Species): List<Pair<Int, Move>> =
+        Bestiary.lineOf(species).filter { it.stage <= species.stage }.mapNotNull { signature(it) }
+
+    private fun buildSignature(sp: Species): Pair<Int, Move> {
+        val special = sp.rarity == Rarity.LEGENDARY || sp.mythic
+        // The level it's learned: at once for legendaries and mythics; a line's first form
+        // a little way in, later forms as they evolve into it; lone monsters at 20.
+        val prev = Bestiary.lineOf(sp).firstOrNull { it.evolvesTo == sp.id }
+        val level = when {
+            special -> 1
+            prev?.evolveLevel != null -> prev.evolveLevel!!
+            sp.stages > 1 -> 8
+            else -> 20
+        }
+        val power = if (special) 95 else ((45 + level * 1.2) / 5).roundToInt().times(5).coerceIn(50, 110)
+        val type = sp.special.element.takeIf { it != Element.NEUTRAL } ?: sp.element
+        val (fx, what) = when (type) {
+            Element.FIRE -> MoveEffect.Inflict(Status.BURN, 0.2, 3, 4) to "may burn (20%)"
+            Element.ELECTRIC -> MoveEffect.Inflict(Status.SHOCK, 0.2, 3, 4) to "may shock (20%)"
+            Element.WATER -> MoveEffect.Swift to "and its user moves first next round"
+            Element.GAS -> MoveEffect.Inflict(Status.POISON, 0.2, 3, 4) to "may poison (20%)"
+            Element.CORRUPT -> MoveEffect.LifeDrain(25) to "and drains a quarter of the damage as HP"
+            Element.EARTH -> MoveEffect.LowerFoe(listOf(BattleStat.DEFENSE), 0.3) to "may lower the foe's Defense (30%)"
+            Element.FLIGHT -> MoveEffect.HighCrit to "with a high critical chance"
+            else -> MoveEffect.Flinch(0.2) to "may make the foe flinch (20%)"
+        }
+        val move = Move(
+            signatureId(sp), sp.special.name, type, power, 100, listOf(fx, MoveEffect.SureHit),
+            "${sp.name}'s signature move. Never misses, $what.",
+        )
+        return level to move
+    }
 
     /** (level, move id) pairs, per attack type. */
     val learnsets: Map<Element, List<Pair<Int, String>>> = mapOf(
@@ -625,6 +678,7 @@ object Moves {
             learnsets.getValue(Element.NEUTRAL) + familyMovesFor(species) + smackDownFor(species))
             .distinctBy { it.second }
             .map { (lvl, id) -> lvl to get(id) }
+            .plus(signaturesFor(species))
             .sortedBy { it.first }
 
     fun learned(species: Species, level: Int): List<Move> =
