@@ -891,6 +891,13 @@ private fun MonsterDetail(vm: GameViewModel, m: Monster, onBack: (() -> Unit)?) 
                 )
             }
         }
+        // A legendary's or mythic's own ability: always on, from level 1.
+        com.monsterquest.core.Signature.of(m.species)?.let { sig ->
+            GameCard(Modifier.padding(top = 6.dp), border = Gold) {
+                Text("Signature: ${sig.label}", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Gold)
+                Text(sig.text, fontSize = 12.sp)
+            }
+        }
         // Its skill: rolled from its line's pool when it was born, gained at level 30 and stronger every 10 levels.
         val skill = m.skill ?: com.monsterquest.core.MonsterTraits.of(m.species)
         val skillRank = m.trait?.second ?: 0

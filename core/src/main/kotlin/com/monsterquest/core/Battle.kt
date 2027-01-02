@@ -182,6 +182,11 @@ class Combatant(
     /** A monster skill's rank, or 0 without it. */
     fun rankOf(t: Trait): Int = traits[t] ?: 0
 
+    /** A legendary's or mythic's own ability (see [Signature]). */
+    var signature: Signature? = null
+    /** Lifespark has been used this battle. */
+    var lifesparkUsed: Boolean = false
+
     // Cursed gear (hero only).
     var weaponCurse: Curse? = null
     /** The weapon is still cursed: 25% less damage. */
@@ -438,6 +443,7 @@ class Combatant(
                 cursed = m.cursed
                 shiny = m.shiny
                 m.trait?.let { (t, r) -> gainTrait(t, r, hero = false) }
+                signature = Signature.of(m.speciesId)
             }
         }
     }
@@ -807,6 +813,7 @@ class Battle(
             enemyMonsterList[i] = m
             enemyList[i] = foe(m, Combatant.enemyKey(nextEnemyKey++))
             log += "${trainer ?: "They"} sends out ${m.displayName} (Lv ${m.level})!"
+            onEnter(enemyList[i])
         }
     }
 
@@ -946,6 +953,8 @@ class Battle(
     /** Skills that act as the battle starts: team-wide hero skills, wards and Menace. */
     private fun openingSkills(hero: Hero) {
         val me = heroFighter
+        // Legendaries' and mythics' own abilities that act as they arrive.
+        for (c in allies + enemies) if (c.alive) onEnter(c)
         for ((t, r) in hero.skillRanks) {
             if (t.teamRange(r, hero = true)) (allies + reserve).filter { !it.isHero }.forEach { it.shareTrait(t, r) }
         }
@@ -1249,6 +1258,8 @@ class Battle(
         c.protecting = false
         if (c.energyRegen > 0 && c.mp < c.maxMp) c.mp = minOf(c.maxMp, c.mp + c.energyRegen)
         if (c.regenPct > 0 && c.hp < c.maxHp) heal(c, maxOf(1, c.maxHp * c.regenPct / 100), "${c.name} regenerates")
+        signatureTurn(c)
+        if (!c.alive) return false
         val drinker = c.rankOf(Trait.RAIN_DRINKER)
         if (drinker > 0 && weather == Weather.RAIN && c.hp < c.maxHp) heal(c, maxOf(1, c.maxHp * Trait.RAIN_DRINKER.rainDrinkPct(drinker) / 100), "${c.name} drinks the rain")
         if (c.scorchTurns > 0) {
@@ -1256,7 +1267,9 @@ class Battle(
             hurt(c, c.scorchDamage, c.scorchVerb)
         }
         when (c.status) {
-            Status.POISON -> hurt(c, max(1, c.maxHp * POISON_PCT / 100), "is hurt by poison")
+            Status.POISON -> if (c.signature == Signature.VENOM_BLOOD) {
+                if (c.hp < c.maxHp) heal(c, max(1, c.maxHp * POISON_PCT / 100), "Venom Blood: the poison feeds ${c.name}")
+            } else hurt(c, max(1, c.maxHp * POISON_PCT / 100), "is hurt by poison")
             Status.BURN -> hurt(c, max(1, c.maxHp * 6 / 100), "is hurt by its burn")
             // A drought thaws frostbite out.
             Status.FROSTBITE -> if (weather != Weather.DROUGHT) hurt(c, max(1, c.maxHp * 5 / 100), "is hurt by frostbite")
@@ -1871,6 +1884,7 @@ class Battle(
         }
         fought += incoming.key
         record(incoming, incoming, StrikeStyle.WARD, Element.NEUTRAL)
+        onEnter(incoming)
         return true
     }
 
@@ -2411,6 +2425,20 @@ class Battle(
         /** Defense Strike: the user's Defense does the hitting. */
         useDefense: Boolean = false,
     ): Int {
+        // Abyssal Tide and Magma Heart: water or fire aimed at its team is drawn to it, and heals it.
+        val drawSig = when (type) {
+            Element.WATER -> Signature.ABYSSAL_TIDE
+            Element.FIRE -> Signature.MAGMA_HEART
+            else -> null
+        }
+        val drawer = drawSig?.let { sig -> teamOf(d).firstOrNull { it.alive && it.signature == sig } }
+        if (drawer != null && teamOf(a) !== teamOf(d)) {
+            log += if (drawer === d) "${d.name}'s ${drawSig.label} swallows the ${type.label.lowercase()}!"
+            else "${drawer.name}'s ${drawSig.label} draws the ${type.label.lowercase()} away from ${d.name}!"
+            if (drawer.hp < drawer.maxHp) heal(drawer, maxOf(1, drawer.maxHp * Signature.DRAW_HEAL_PCT / 100), drawSig.label)
+            record(a, d, StrikeStyle.MISS, type)
+            return 0
+        }
         // Lightning Eater, Spring Soak and Kindling: that type heals instead of hurting.
         val absorbTrait = d.traits.keys.firstOrNull { it.absorbs != null && it.absorbs == type }
         if (absorbTrait != null) {
@@ -2447,7 +2475,7 @@ class Battle(
         // Hard Scales: tougher while it has a status.
         val scales = d.rankOf(Trait.HARD_SCALES).takeIf { it > 0 && d.status != null }?.let { 1 + Trait.HARD_SCALES.hardScalesPct(it) / 100.0 } ?: 1.0
         // Poison eats away at its guard.
-        val poisoned = if (d.status == Status.POISON) POISON_DEFENSE else 1.0
+        val poisoned = if (d.status == Status.POISON && d.signature != Signature.VENOM_BLOOD) POISON_DEFENSE else 1.0
         val def = d.defense * defStage * scales * poisoned
         val typeMult = type.multiplierAgainst(d.types)
         val sameType = if (type != Element.NEUTRAL && type in a.types) SAME_TYPE_BONUS else 1.0
@@ -2535,7 +2563,85 @@ class Battle(
             a.statusTurns = 3
             log += "${d.name}'s ${d.traits.keys.first { it in TOUCH_TRAITS }.label}: ${a.name} is ${touch.label.lowercase()}!"
         }
+        // Venom Blood: a blow in close may poison the Hydra, which only feeds it.
+        if (d.signature == Signature.VENOM_BLOOD && !useMagic && d.alive && d.status == null && a !== d &&
+            rng.nextInt(100) < Signature.VENOM_SELF_PCT
+        ) {
+            d.status = Status.POISON
+            d.statusTurns = 4
+            log += "${d.name}'s Venom Blood: the blow poisons it, and the poison feeds it!"
+        }
+        // Lifespark: a Thunder Titan's Electric attack can spark a fallen teammate back.
+        if (a.signature == Signature.LIFESPARK && type == Element.ELECTRIC && dmg > 0 && a.alive) lifespark(a)
         return dmg
+    }
+
+    // ---- signature abilities (see [Signature]) ---------------------------------
+
+    /** A fighter arriving (at the start, or sent in): abilities that act as it enters. */
+    private fun onEnter(c: Combatant) {
+        when (c.signature) {
+            Signature.ABYSSAL_TIDE, Signature.MAGMA_HEART -> {
+                val w = if (c.signature == Signature.ABYSSAL_TIDE) Weather.RAIN else Weather.DROUGHT
+                weather = w
+                weatherLevel = Weather.MAX_LEVEL
+                log += if (w == Weather.RAIN) "${c.name}'s Abyssal Tide: the sky opens into a downpour! ${w.levelEffect(weatherLevel) ?: ""}"
+                else "${c.name}'s Magma Heart: the ground blisters in a fierce drought! ${w.levelEffect(weatherLevel) ?: ""}"
+            }
+            Signature.CLEAR_SKIES -> {
+                for (x in allies + enemies + reserve) if (x.status != null || x.scorchTurns > 0) {
+                    x.status = null
+                    x.statusTurns = 0
+                    x.nightTerrorDamage = 0
+                    x.scorchTurns = 0
+                }
+                weather = Weather.CLEAR
+                for (x in teamOf(c).filter { it.alive }) x.stages[BattleStat.SPEED] = ((x.stages[BattleStat.SPEED] ?: 0) + 1).coerceAtMost(4)
+                log += "${c.name}'s Clear Skies: every status and the weather are swept away, and its team's Speed rose!"
+            }
+            Signature.DEEP_ROOTS -> {
+                c.stages[BattleStat.DEFENSE] = ((c.stages[BattleStat.DEFENSE] ?: 0) + 1).coerceAtMost(4)
+                log += "${c.name}'s Deep Roots sink into the ground: its Defense rose!"
+            }
+            Signature.LIFESPARK -> lifespark(c)
+            else -> {}
+        }
+    }
+
+    /** Lifespark: once a battle, a fallen teammate gets back up with 1 HP. */
+    private fun lifespark(c: Combatant) {
+        if (c.lifesparkUsed) return
+        val side = if (Combatant.isEnemy(c.key)) enemies else allies + reserve
+        val fallen = side.firstOrNull { it !== c && it.hp <= 0 && it.gone == null } ?: return
+        c.lifesparkUsed = true
+        fallen.hp = 1
+        fallen.status = null
+        log += "${c.name}'s Lifespark jolts ${fallen.name} back to its feet with 1 HP!"
+        record(c, fallen, StrikeStyle.HEAL, Element.ELECTRIC, 1)
+    }
+
+    /** At the start of a fighter's turn: Deathly Aura, Deep Roots and Prismatic Cure. */
+    private fun signatureTurn(c: Combatant) {
+        // A Dread Lich standing on the other side drains it.
+        foesOf(c).firstOrNull { it.alive && it.signature == Signature.DEATHLY_AURA }?.let { lich ->
+            hurt(c, max(1, c.maxHp * Signature.AURA_PCT / 100), "is drained by ${lich.name}'s Deathly Aura")
+        }
+        if (!c.alive) return
+        when (c.signature) {
+            Signature.DEEP_ROOTS -> for (x in teamOf(c).filter { it.alive && it.hp < it.maxHp }) {
+                heal(x, max(1, x.maxHp * Signature.ROOTS_HEAL_PCT / 100), "${c.name}'s Deep Roots")
+            }
+            Signature.PRISMATIC_CURE -> if (rng.nextInt(100) < Signature.CURE_PCT) {
+                val cured = teamOf(c).filter { it.alive && it.status != null }
+                if (cured.isNotEmpty()) {
+                    cured.forEach { it.status = null; it.statusTurns = 0; it.nightTerrorDamage = 0 }
+                    for (s in BattleStat.entries) c.stages[s] = ((c.stages[s] ?: 0) + 1).coerceAtMost(4)
+                    log += "${c.name}'s Prismatic Cure washes its team clean (${cured.joinToString { it.name }})! Its Attack, Defense and Speed rose!"
+                    record(c, c, StrikeStyle.HEAL, Element.FLIGHT)
+                }
+            }
+            else -> {}
+        }
     }
 
     private fun pickTarget(): Combatant? {
@@ -2652,13 +2758,22 @@ class Battle(
                 }
             }
         }
+        // Deep Pockets: a Mimic who fought gulps the spoils down and coughs up more.
+        var goldOut = gold
+        val mimic = partyUids.firstOrNull { it in fought && combatant(it)?.signature == Signature.DEEP_POCKETS }
+        if (mimic != null && (outcome == BattleOutcome.WON || outcome == BattleOutcome.CAPTURED)) {
+            goldOut = gold + gold * Signature.POCKETS_GOLD_PCT / 100
+            if (drops.isEmpty()) drops[listOf(Item.POTION, Item.BINDING_CRYSTAL, Item.SWEET_BERRY).random(rng)] = 0
+            for (k in drops.keys.toList()) drops[k] = drops.getValue(k) + 1
+            log += "${combatant(mimic)?.name}'s Deep Pockets: it gulps down the loot and coughs up more!"
+        }
         val captured = tamedMonsters.map { it.copy(uid = newId(rng), xp = 0) }
         val fainted = partyUids.filter { combatant(it)?.alive == false }.toSet()
         // Damage carries over: remember how hurt everyone still standing is.
         val damage = (allies + reserve).filter { it.alive }.associate { it.key to (it.maxHp - it.hp) }
         val heroFell = !heroFighter.alive
         return BattleResult(
-            outcome, encounter, captured.firstOrNull() ?: enemyMonster, heroXp, gold, monsterXp, itemsUsed.toMap(), drops, captured.firstOrNull(), shrineId, fainted,
+            outcome, encounter, captured.firstOrNull() ?: enemyMonster, heroXp, goldOut, monsterXp, itemsUsed.toMap(), drops, captured.firstOrNull(), shrineId, fainted,
             damage, heroFell, heroFighter.maxMp - heroFighter.mp,
             heroFighter.weaponUses, heroFighter.armorHits,
             // Only the ones knocked out count as beaten (not the tamed or the ones that ran).

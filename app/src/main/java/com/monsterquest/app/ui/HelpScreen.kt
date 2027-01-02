@@ -125,7 +125,14 @@ private fun skillRanking(): List<HelpSection> {
             "Ranked strongest first. An Instinct Stone swaps a monster's skill for another its line can have; its page lists them, with their odds.",
         ),
     )
-    return listOf(intro) + all.map { (title, traits) ->
+    val signatures = HelpSection(
+        "Signature abilities",
+        listOf("Every legendary and mythic has an ability of its own, always on from level 1, on top of the skill it gains at level ${com.monsterquest.core.MONSTER_SKILL_LEVEL}. They work on either side of a fight.") +
+            com.monsterquest.core.Signature.entries.map { sig ->
+                "${com.monsterquest.core.Bestiary.get(sig.speciesId).name}, ${sig.label}: ${sig.text}"
+            },
+    )
+    return listOf(intro, signatures) + all.map { (title, traits) ->
         HelpSection(
             title,
             traits.map { t ->

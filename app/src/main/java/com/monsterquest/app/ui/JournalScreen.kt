@@ -267,6 +267,10 @@ private fun JournalEntry(vm: GameViewModel, sp: Species, onDismiss: () -> Unit) 
                     fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
                     modifier = Modifier.padding(top = 8.dp),
                 )
+                com.monsterquest.core.Signature.of(sp)?.let { sig ->
+                    Text("Signature: ${sig.label}", fontWeight = FontWeight.SemiBold, color = Gold, modifier = Modifier.padding(top = 8.dp))
+                    Text(sig.text, fontSize = 13.sp)
+                }
                 MaxStatsCard(sp)
                 if (line.size > 1) {
                     Text("Evolution line", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
